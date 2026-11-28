@@ -4,7 +4,7 @@ from io import BytesIO
 from PIL import Image, UnidentifiedImageError
 
 
-def validar_comprobante(valor: str | None):
+def validar_comprobante(valor: str | None, *, max_bytes: int = 2_000_000):
     if valor is None:
         return None
     try:
@@ -12,8 +12,8 @@ def validar_comprobante(valor: str | None):
         if cabecera not in {"data:image/png;base64", "data:image/jpeg;base64"}:
             raise ValueError("Solo se permiten imágenes PNG o JPEG")
         datos = base64.b64decode(contenido, validate=True)
-        if not 0 < len(datos) <= 2_000_000:
-            raise ValueError("El comprobante debe tener hasta 2 MB")
+        if not 0 < len(datos) <= max_bytes:
+            raise ValueError(f"La imagen debe tener hasta {max_bytes // 1000} KB")
         with Image.open(BytesIO(datos)) as imagen:
             if imagen.format not in {"PNG", "JPEG"} or imagen.width * imagen.height > 16_000_000:
                 raise ValueError("Imagen inválida o demasiado grande")

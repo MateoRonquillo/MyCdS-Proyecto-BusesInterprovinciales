@@ -16,7 +16,7 @@ from app.models.core_models import Bus, Cooperativa, Frecuencia, Ruta, Parada, R
 from app.models.core_models import CiudadCatalogo, GrupoBus, ImagenCiudad, ModeloBus, PlantillaBus
 from app.schemas.gestion import (
     BusDatos, CooperativaAlta, CooperativaDatos, CooperativaPerfil,
-    FrecuenciaDatos, RutaDatos, JornadaDatos, ConfiguracionDatos,
+    FrecuenciaDatos, RutaDatos, JornadaDatos, TripulacionJornadaDatos, ConfiguracionDatos,
     CiudadDatos, GrupoBusDatos, ModeloBusDatos, PlantillaBusDatos, OficinistaDatos,
 )
 from app.services.auth import password_hash
@@ -137,6 +137,8 @@ def configurar_catalogo(nombre, modelo, esquema, roles):
             verificar_alcance(db, user, bus.cooperativa_id)
 
     def validar_gestor_ruta(user, obj=None):
+        if normalize_role(user.rol) == Role.ADMINISTRADOR:
+            return
         if normalize_role(user.rol) != Role.USUARIO_COOPERATIVA or not user.cooperativa_id:
             raise HTTPException(403, "Solo una cooperativa puede gestionar sus rutas")
         if obj is not None and obj.cooperativa_id != user.cooperativa_id:
@@ -177,7 +179,7 @@ def configurar_catalogo(nombre, modelo, esquema, roles):
         datos = payload.model_dump(exclude={"paradas", "bus_ids", "chofer", "ayudante"})
         if modelo == Ruta:
             validar_gestor_ruta(user, obj)
-            datos["cooperativa_id"] = user.cooperativa_id
+            datos["cooperativa_id"] = obj.cooperativa_id if obj and normalize_role(user.rol) == Role.ADMINISTRADOR else user.cooperativa_id
         if modelo in (Bus, GrupoBus, PlantillaBus) and normalize_role(user.rol) != "admin":
             if datos["cooperativa_id"] is not None:
                 verificar_alcance(db, user, datos["cooperativa_id"])
@@ -552,9 +554,66 @@ def listar_jornadas(fecha: date, dias: int = Query(1, ge=1, le=14), db: Session 
     return registros
 
 
+def verificar_tripulante(db, usuario_id, bus, frecuencia_id, rol):
+    if usuario_id is None:
+        return
+    persona = db.get(Usuario, usuario_id)
+    if (not frecuencia_id or not persona or not persona.activo
+            or normalize_role(persona.rol) != rol
+            or persona.cooperativa_id != bus.cooperativa_id):
+        raise HTTPException(422, f"Seleccione un {rol} activo de la cooperativa del bus y una salida")
+
+
+@router.patch("/jornadas/{item_id}/chofer")
+@router.patch("/jornadas/{item_id}/tripulacion")
+def asignar_tripulacion_jornada(item_id: int, payload: TripulacionJornadaDatos, db: Session = Depends(get_db),
+                        user: Usuario = Depends(require_roles(*GESTORES))):
+    jornada = db.scalar(select(Jornada).where(Jornada.id == item_id).with_for_update())
+    if not jornada:
+        raise HTTPException(404, "Jornada no encontrada")
+    if jornada.fecha < hoy():
+        raise HTTPException(409, "No se puede modificar una jornada pasada")
+    bus = db.get(Bus, jornada.bus_id)
+    verificar_alcance(db, user, bus.cooperativa_id)
+    cambios = payload.model_dump(exclude_unset=True)
+    for campo, rol in (("chofer_id", Role.CHOFER), ("ayudante_id", Role.AYUDANTE)):
+        if campo in cambios:
+            verificar_tripulante(db, cambios[campo], bus, jornada.frecuencia_id, rol)
+            setattr(jornada, campo, cambios[campo])
+    guardar(db)
+    return serializar(jornada)
+
+
 @router.post("/jornadas", status_code=201)
 def crear_jornada(payload: JornadaDatos, db: Session = Depends(get_db), user: Usuario = Depends(require_roles(*GESTORES))):
-    return guardar_jornada(payload, db, user)
+    if payload.frecuencia_id:
+        frecuencia = db.get(Frecuencia, payload.frecuencia_id)
+        if frecuencia and frecuencia.grupo_id:
+            return guardar_jornada(payload, db, user)
+    if payload.fecha < hoy():
+        raise HTTPException(422, "No se puede planificar en el pasado")
+    bus = db.scalar(select(Bus).where(Bus.id == payload.bus_id).with_for_update())
+    if not bus or not bus.activo:
+        raise HTTPException(422, "Bus no disponible")
+    verificar_alcance(db, user, bus.cooperativa_id)
+    jornadas = select(Jornada.id).where(Jornada.bus_id == bus.id, Jornada.fecha == payload.fecha)
+    if payload.frecuencia_id is not None:
+        jornadas = jornadas.where(Jornada.frecuencia_id.is_(None))
+    if db.scalar(jornadas.limit(1)) is not None:
+        raise HTTPException(409, "Un día de parada no puede coincidir con una salida del mismo bus")
+    if payload.frecuencia_id:
+        f = db.get(Frecuencia, payload.frecuencia_id)
+        if not f or not f.activo or f.bus_id != bus.id:
+            raise HTTPException(422, "Seleccione una frecuencia activa asignada a este bus")
+    if db.scalar(select(Reserva.id).join(Frecuencia, Frecuencia.id == Reserva.frecuencia_id).where(Frecuencia.bus_id == bus.id, Reserva.fecha_viaje == payload.fecha, Reserva.estado.notin_(["CANCELADA", "EXPIRADA"]), Reserva.frecuencia_id != (payload.frecuencia_id or -1)).limit(1)):
+        raise HTTPException(409, "La planificación dejaría reservas existentes sin salida")
+    verificar_tripulante(db, payload.chofer_id, bus, payload.frecuencia_id, Role.CHOFER)
+    verificar_tripulante(db, payload.ayudante_id, bus, payload.frecuencia_id, Role.AYUDANTE)
+    j = Jornada(**payload.model_dump())
+    db.add(j)
+    guardar(db)
+    db.refresh(j)
+    return serializar(j)
 
 
 @router.put("/jornadas/asignacion")
@@ -654,6 +713,8 @@ def guardar_jornada(payload, db, user, reemplazar=False, confirmar=True):
     if not bus or not bus.activo:
         raise HTTPException(422, "Bus no disponible")
     verificar_alcance(db, user, bus.cooperativa_id)
+    verificar_tripulante(db, payload.chofer_id, bus, payload.frecuencia_id, Role.CHOFER)
+    verificar_tripulante(db, payload.ayudante_id, bus, payload.frecuencia_id, Role.AYUDANTE)
     if f and referencia.cooperativa_id != bus.cooperativa_id:
         raise HTTPException(422, "La frecuencia y el bus deben pertenecer a la misma cooperativa")
     if f and f.fecha_inicio and payload.fecha < f.fecha_inicio:
