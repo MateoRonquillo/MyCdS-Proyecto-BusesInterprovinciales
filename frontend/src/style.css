@@ -440,7 +440,7 @@ h3 {
 }
 
 .form-error {
-    color: #a22e32;
+    color: var(--danger);
     font-size: 12px;
     margin: 12px 0 0
 }
@@ -729,11 +729,17 @@ h3 {
 }
 
 .information-note {
-    color: #23677a;
-    background: #eff8fa;
+    color: var(--brand);
+    background: var(--brand-soft);
+    border: 1px solid var(--border);
     padding: 12px;
     border-radius: 7px;
     font-size: 12px
+}
+
+.information-note.warning {
+    color: var(--warning);
+    background: var(--warning-bg);
 }
 
 @media(max-width:850px) {

@@ -26,7 +26,7 @@ const enlaces = computed(() => {
     {nombre:'Hoja de trabajo',ruta:'/operacion?seccion=jornadas',icono:'calendar'},
     {nombre:'Venta presencial',ruta:'/oficinista/ventas',icono:'ticket'},
     {nombre:'Reservas y pagos',ruta:'/oficinista/pagos',icono:'wallet'}, {nombre:'Abordaje',ruta:'/abordaje',icono:'scan'},
-    {nombre:'Configuración',ruta:'/operacion?seccion=configuracion',icono:'settings'},
+    {nombre:'Identidad del servicio',ruta:'/operacion?seccion=configuracion',icono:'settings'},
   ]
 })
 </script>
@@ -37,7 +37,5 @@ const enlaces = computed(() => {
 <p class="nav-caption">ESPACIO DE TRABAJO</p>
 <nav aria-label="Navegación del panel"><RouterLink v-for="item in enlaces" :key="item.ruta" :to="item.ruta" class="panel-nav-link" :class="{ actual: $route.fullPath === item.ruta }" @click="emit('cerrar')"><AppIcon :name="item.icono"/><span>{{ item.nombre }}</span></RouterLink></nav>
 <div class="sidebar-note"><span class="live-dot"></span><div>Una operación conectada<small>Viajes, ventas y acceso en un lugar.</small></div></div>
-<div class="sidebar-user"><span class="avatar">{{ auth.usuario?.nombre?.slice(0, 1) }}</span><div><strong>{{ auth.usuario?.nombre }}</strong><small>{{ auth.usuario?.correo }}</small></div></div>
-<RouterLink class="panel-nav-link signout" to="/login" @click="auth.logout()"><AppIcon name="logout"/>Cerrar sesión</RouterLink>
 </aside>
 </template>
