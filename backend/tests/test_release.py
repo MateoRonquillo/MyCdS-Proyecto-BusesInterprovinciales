@@ -449,3 +449,106 @@ def test_cooperativa_genera_credenciales_sin_cedula(entorno, monkeypatch):
         ficha = c.get(f"/api/v1/cooperativas/{respuesta.json()['id']}/ficha").json()
         assert "credenciales" not in ficha
         assert ficha["administradores"][0]["correo"] == credenciales["correo"]
+
+
+def test_flota_modelos_plantillas_grupos_y_tripulacion(entorno):
+    c, sessions, estado = entorno
+    estado["usuario"] = 5  # Admin
+
+    # Modelo de bus
+    res_mod = c.post("/api/v1/modelos-bus", json={
+        "nombre": "Marcopolo Paradiso 1200",
+        "capacidad_asientos": 40,
+        "chasis": "Mercedes-Benz",
+        "carroceria": "Marcopolo",
+        "asientos_vip": "1,2,3,4"
+    })
+    assert res_mod.status_code == 201
+    modelo_id = res_mod.json()["id"]
+
+    estado["usuario"] = 4  # Gestor cooperativa 1
+
+    # Plantilla de asientos con distribución
+    distribucion = {
+        "pisos": 1,
+        "tipos": ["Semi Cama"],
+        "asientos": [{"piso": 1, "tipo": "VIP"}, {"piso": 1, "tipo": "Semi Cama"}],
+        "servicios": [{"piso": 1, "tipo": "Baño", "zona": "Parte trasera"}]
+    }
+    res_plan = c.post("/api/v1/plantillas-bus", json={
+        "nombre": "Plantilla Ejecutiva",
+        "cooperativa_id": 1,
+        "distribucion": distribucion,
+        "capacidad_asientos": 2
+    })
+    assert res_plan.status_code == 201
+    plantilla_id = res_plan.json()["id"]
+
+    # Grupo de buses
+    res_grp = c.post("/api/v1/grupos-bus", json={
+        "nombre": "Grupo Costa",
+        "cooperativa_id": 1,
+        "bus_ids": [1]
+    })
+    assert res_grp.status_code == 201
+    grupo_id = res_grp.json()["id"]
+
+    # Validación de fotografía de bus
+    foto_valida = imagen()
+    res_foto_invalida = c.post("/api/v1/buses", json={
+        "placa": "ABC-1234",
+        "numero_disco": "10",
+        "cooperativa_id": 1,
+        "capacidad_asientos": 10,
+        "fotografia_url": "data:image/png;base64," + ("A" * 700_000)
+    })
+    assert res_foto_invalida.status_code == 422
+
+    # Validación de identificadores (placa y disco)
+    res_placa_invalida = c.post("/api/v1/buses", json={
+        "placa": "invalida",
+        "numero_disco": "10",
+        "cooperativa_id": 1,
+        "capacidad_asientos": 10
+    })
+    assert res_placa_invalida.status_code == 422
+
+    # Alta de bus con tripulación completa, modelo, plantilla, grupo y fotografía
+    bus_payload = {
+        "placa": "PAA-1234",
+        "numero_disco": "D10",
+        "cooperativa_id": 1,
+        "capacidad_asientos": 2,
+        "modelo_id": modelo_id,
+        "plantilla_id": plantilla_id,
+        "grupo_id": grupo_id,
+        "fotografia_url": foto_valida,
+        "chofer": {
+            "nombre": "Chofer Asignado",
+            "correo": "chofer.asignado@test.ec",
+            "password": "contrasena-segura-chofer"
+        },
+        "ayudante": {
+            "nombre": "Ayudante Asignado",
+            "correo": "ayudante.asignado@test.ec",
+            "password": "contrasena-segura-ayudante"
+        }
+    }
+    res_bus = c.post("/api/v1/buses", json=bus_payload)
+    assert res_bus.status_code == 201
+    datos_bus = res_bus.json()
+    assert datos_bus["placa"] == "PAA-1234"
+    assert datos_bus["numero_disco"] == "D10"
+    assert datos_bus["grupo_id"] == grupo_id
+    assert datos_bus["modelo_id"] == modelo_id
+    assert datos_bus["plantilla_id"] == plantilla_id
+    assert datos_bus["chofer_id"] is not None
+    assert datos_bus["ayudante_id"] is not None
+
+    with sessions() as db:
+        chofer_creado = db.get(Usuario, datos_bus["chofer_id"])
+        assert chofer_creado.correo == "chofer.asignado@test.ec"
+        assert chofer_creado.rol == "chofer"
+        ayudante_creado = db.get(Usuario, datos_bus["ayudante_id"])
+        assert ayudante_creado.correo == "ayudante.asignado@test.ec"
+        assert ayudante_creado.rol == "ayudante"
