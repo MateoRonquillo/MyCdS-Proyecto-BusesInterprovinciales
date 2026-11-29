@@ -13,10 +13,12 @@ export async function request(path, options = {}) {
       window.dispatchEvent(new Event(SESION_EXPIRADA))
     }
     const data = await r.json().catch(() => ({}))
-    const detalle = data.error?.details?.[0]?.message?.replace(/^Value error, /, '')
+    const detalles = data.error?.details || []
+    const detalle = detalles.find(d => d.type === 'value_error')?.message?.replace(/^Value error, /, '')
     const mensaje = data.error?.code === 'validation_error' ? `Revisa los datos ingresados.${detalle ? ' ' + detalle : ''}` : data.error?.message || data.detail
     const error = new Error(r.status === 401 ? 'Tu sesión expiró. Vuelve a ingresar para continuar.' : mensaje || 'No se pudo completar la operación.')
     error.status = r.status
+    error.details = detalles
     throw error
   }
   if (r.status === 204) return null

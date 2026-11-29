@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.db.database import get_db
-from app.models.core_models import Ruta, Frecuencia, Bus, Cooperativa
+from app.models.core_models import Ruta, Frecuencia, Bus, Cooperativa, CiudadCatalogo
 from app.services.operacion import puntos_ruta
 
 router = APIRouter(tags=['destinos'])
@@ -17,9 +17,23 @@ def normalizar(s):
     return ''.join(c for c in unicodedata.normalize('NFD', s.strip().casefold()) if unicodedata.category(c) != 'Mn')
 
 
+def id_ciudad_base(provincia, ciudad):
+    return f"base-{provincia['id']}-{ciudad['id']}"
+
+
 @router.get('/ubicaciones')
-def ubicaciones():
-    return CATALOGO
+def ubicaciones(db: Session = Depends(get_db)):
+    nuevas = {}
+    for ciudad in db.scalars(select(CiudadCatalogo).where(CiudadCatalogo.activo.is_(True))
+                             .order_by(CiudadCatalogo.nombre)):
+        nuevas.setdefault(ciudad.provincia_id, []).append({
+            "id": f"local-{ciudad.id}", "nombre": ciudad.nombre,
+            "valor": ciudad.nombre, "alias": [],
+        })
+    return {**CATALOGO, "provincias": [
+        {**provincia, "ciudades": [*provincia['ciudades'], *nuevas.get(provincia['id'], [])]}
+        for provincia in CATALOGO['provincias']
+    ]}
 
 
 @router.get('/destinos')

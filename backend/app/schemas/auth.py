@@ -12,7 +12,7 @@ class UserResponse(BaseModel):
     id: int
     nombre: str
     correo: str
-    cedula: str
+    cedula: str | None
     rol: str
 
 

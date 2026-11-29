@@ -9,6 +9,7 @@ from app.core.roles import Role, normalize_role
 from app.core.security import decode_access_token
 from app.db.database import get_db
 from app.models.core_models import Usuario
+from app.services.auth import acceso_cooperativa_activo
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
@@ -33,7 +34,7 @@ def get_current_user(
         raise unauthorized
 
     user = db.get(Usuario, user_id)
-    if user is None or not user.activo:
+    if user is None or not user.activo or not acceso_cooperativa_activo(db, user):
         raise unauthorized
     return user
 

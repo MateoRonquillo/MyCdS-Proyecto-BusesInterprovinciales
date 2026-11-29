@@ -36,6 +36,7 @@ async function enviar() {
     <form class="login-tarjeta" @submit.prevent="enviar" novalidate>
       <span class="login-icono" aria-hidden="true">↗</span>
       <p v-if="route.query.sesion === 'expirada'" class="information-note" role="status">Tu sesión expiró. Ingresa nuevamente para continuar.</p>
+      <p v-if="route.query.restablecida === '1'" class="information-note" role="status">Contraseña actualizada. Ya puedes iniciar sesión.</p>
       <h1>Iniciar sesión</h1>
       <p class="login-sub">Ingresa para comprar y gestionar tus pasajes.</p>
 
@@ -52,6 +53,7 @@ async function enviar() {
       />
 
       <label for="password">Contraseña</label>
+      <RouterLink :to="{name:'recuperar-contrasena'}">¿Olvidaste tu contraseña?</RouterLink>
       <div class="campo-clave">
         <input
           id="password"
@@ -80,14 +82,15 @@ async function enviar() {
   place-items: center;
   padding: 56px 22px;
   min-height: 60vh;
+  background: linear-gradient(var(--brand-soft), var(--canvas));
 }
 .login-tarjeta {
   width: min(420px, 100%);
   background: var(--color-superficie);
   border: 1px solid var(--color-borde);
-  border-radius: var(--radio);
+  border-radius: 18px;
   padding: 34px 30px;
-  box-shadow: 0 10px 40px #0e37401a;
+  box-shadow: var(--shadow);
 }
 .login-icono {
   display: grid;

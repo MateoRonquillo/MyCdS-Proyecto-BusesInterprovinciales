@@ -3,6 +3,7 @@ import base64
 import os
 from datetime import date, time, timedelta
 from io import BytesIO
+from uuid import uuid4
 
 import pytest
 from PIL import Image
@@ -274,3 +275,177 @@ def test_concurrencia_no_duplica_asiento_ni_boleto(entorno):
         assert sorted(pool.map(aprobar, range(2))) == [200, 409]
     with sessions() as db:
         assert len(list(db.scalars(select(Boleto)))) == 1
+
+
+def crear_bus(c, datos, **opciones):
+    cuentas = {
+        rol: {"nombre": f"{rol.title()} de prueba", "correo": f"{rol}.{uuid4().hex}@test.ec",
+              "password": "contraseña segura de prueba"}
+        for rol in ("chofer", "ayudante")
+    }
+    return c.post("/api/v1/buses", json={**cuentas, **datos}, **opciones)
+
+
+
+def test_recuperacion_envia_enlace_de_un_solo_uso(entorno, monkeypatch):
+    c, _, _ = entorno
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("SMTP_FROM", "boletos@test.ec")
+    monkeypatch.setenv("PUBLIC_WEB_URL", "https://pasajes.test")
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-with-at-least-32-characters")
+    correos = []
+    monkeypatch.setattr("app.api.routes.auth.enviar_correo", lambda *args: correos.append(args))
+    url = "/api/v1/auth/recuperar"
+    desconocido = c.post(url, json={"correo": "ausente@test.ec"})
+    conocido = c.post(url, json={"correo": "cliente@test.ec"})
+    assert conocido.status_code == desconocido.status_code == 202
+    assert conocido.json() == desconocido.json()
+    c.post(url, json={"correo": "cliente@test.ec"})
+    assert len(correos) == 1 and correos[0][0] == "cliente@test.ec"
+    token = correos[0][2].split("restablecer-contrasena#")[1].splitlines()[0]
+    entrada = {"token": token, "nueva": "contraseña nueva de prueba"}
+    assert c.post("/api/v1/auth/restablecer", json=entrada).status_code == 204
+    assert c.post("/api/v1/auth/restablecer", json=entrada).status_code == 400
+    assert c.post("/api/v1/auth/login", json={"correo":"cliente@test.ec", "password": entrada["nueva"]}).status_code == 200
+
+
+
+def test_cambiar_contrasena_verifica_la_actual_y_actualiza_el_acceso(entorno, monkeypatch):
+    from app.services.auth import password_hash
+
+    c, sessions, estado = entorno
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-with-at-least-32-characters")
+    estado["usuario"] = 4
+    actual, nueva = "Original segura 123", "Nueva segura 456"
+    with sessions() as db:
+        db.get(Usuario, 4).password_hash = password_hash.hash(actual)
+        db.commit()
+    url = "/api/v1/auth/me/contrasena"
+    assert c.put(url, json={"actual": "incorrecta", "nueva": nueva}).status_code == 400
+    assert c.put(url, json={"actual": actual, "nueva": actual}).status_code == 422
+    assert c.put(url, json={"actual": actual, "nueva": "corta"}).status_code == 422
+    assert c.put(url, json={"actual": actual, "nueva": nueva}).status_code == 204
+    login = "/api/v1/auth/login"
+    assert c.post(login, json={"correo": "gestor@test.ec", "password": actual}).status_code == 401
+    assert c.post(login, json={"correo": "gestor@test.ec", "password": nueva}).status_code == 200
+    correo_url = "/api/v1/auth/me/correo"
+    assert c.put(correo_url, json={"correo": "nuevo@test.ec", "actual": actual}).status_code == 400
+    assert c.put(correo_url, json={"correo": "CLIENTE@test.ec", "actual": nueva}).status_code == 409
+    cambio = c.put(correo_url, json={"correo": "NUEVO@test.ec", "actual": nueva})
+    assert cambio.status_code == 200
+    assert cambio.json()["correo"] == "nuevo@test.ec"
+    assert c.post(login, json={"correo": "gestor@test.ec", "password": nueva}).status_code == 401
+    assert c.post(login, json={"correo": "nuevo@test.ec", "password": nueva}).status_code == 200
+
+
+
+def test_administrador_gestiona_cuentas_de_oficinista(entorno, monkeypatch):
+    c, _, estado = entorno
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-with-at-least-32-characters")
+    url = "/api/v1/oficinistas"
+    datos = {"nombre": "Oficina nueva", "correo": "VENTANILLA@test.ec", "password": "frase segura de oficina"}
+    estado["usuario"] = 4
+    assert c.post(url, json=datos).status_code == 403
+    estado["usuario"] = 5
+    assert c.post(url, json={**datos, "password": None}).status_code == 422
+    alta = c.post(url, json=datos)
+    assert alta.status_code == 201
+    ficha = alta.json()
+    assert set(ficha) == {"id", "nombre", "correo", "activo"}
+    assert ficha["correo"] == "ventanilla@test.ec"
+    cuenta = f"{url}/{ficha['id']}"
+    assert c.put(f"{url}/1", json={**datos, "password": None}).status_code == 404
+    assert c.put(cuenta, json={**datos, "nombre": "Oficina editada", "password": None}).status_code == 200
+    login = {"correo": ficha["correo"], "password": datos["password"]}
+    assert c.post("/api/v1/auth/login", json=login).json()["usuario"]["rol"] == "oficinista"
+    assert c.delete(cuenta).status_code == 204
+    assert c.post("/api/v1/auth/login", json=login).status_code == 401
+    assert c.put(cuenta, json={**datos, "activo": True, "password": None}).status_code == 200
+    assert c.post("/api/v1/auth/login", json=login).status_code == 200
+
+
+
+def test_alta_atomica_y_perfil_de_cooperativa(entorno, monkeypatch):
+    c, sessions, estado = entorno
+    monkeypatch.setenv("JWT_SECRET_KEY", "clave-exclusiva-de-pruebas-de-cooperativas")
+    alta = {
+        "nombre": "Nueva cooperativa",
+        "color_principal": "#123456",
+        "administrador": {
+            "nombre": "Persona Gestora",
+            "correo": "Nueva.Gestora@test.ec",
+            "cedula": "1710034073",
+            "password": "clave-inicial-pruebas",
+        },
+    }
+    estado["usuario"] = 4
+    assert c.post("/api/v1/cooperativas", json=alta).status_code == 403
+    estado["usuario"] = 5
+    assert c.post("/api/v1/cooperativas", json={"nombre": alta["nombre"], "ruc": "invalido"}).status_code == 422
+    creada = c.post("/api/v1/cooperativas", json=alta)
+    assert creada.status_code == 201
+    cooperativa_id = creada.json()["id"]
+    assert "administrador" not in creada.json()
+    assert c.post("/api/v1/cooperativas", json={**alta, "nombre": "Alta duplicada"}).status_code == 409
+    with sessions() as db:
+        assert db.scalar(select(Cooperativa).where(Cooperativa.nombre == "Alta duplicada")) is None
+        usuario = db.scalar(select(Usuario).where(Usuario.correo == "nueva.gestora@test.ec"))
+        assert usuario.cooperativa_id == cooperativa_id
+        assert usuario.password_hash != alta["administrador"]["password"]
+
+    login = c.post("/api/v1/auth/login", json={
+        "correo": alta["administrador"]["correo"],
+        "password": alta["administrador"]["password"],
+    })
+    assert login.status_code == 200
+    assert login.json()["usuario"]["rol"] == "cooperativa"
+    del c.app.dependency_overrides[get_current_user]
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    assert c.get("/api/v1/mi-cooperativa", headers=headers).json()["id"] == cooperativa_id
+    perfil = {
+        "nombre": alta["nombre"], "logo_url": "https://example.test/logo.png", "color_principal": "#445566",
+        "telefono": "+593 99 123 4567", "correo_contacto": "contacto@test.ec", "direccion": "Terminal",
+    }
+    editada = c.put("/api/v1/mi-cooperativa", json=perfil, headers=headers)
+    assert editada.status_code == 200
+    assert all(editada.json()[campo] == valor for campo, valor in perfil.items())
+    assert c.put("/api/v1/mi-cooperativa", json={**perfil, "activo": False}, headers=headers).status_code == 422
+    assert c.put("/api/v1/cooperativas/1", json=perfil, headers=headers).status_code == 403
+    assert c.get("/api/v1/buses", headers=headers).json() == []
+    bus = {"placa": "CCC-0003", "numero_disco": "3", "capacidad_asientos": 25, "chasis": "Volvo"}
+    assert crear_bus(c, {**bus, "cooperativa_id": 1}, headers=headers).status_code == 403
+    grupo = c.post("/api/v1/grupos-bus", json={"nombre": "Grupo Inicial", "cooperativa_id": cooperativa_id}, headers=headers)
+    assert grupo.status_code == 201
+    unidad = crear_bus(c, {**bus, "cooperativa_id": cooperativa_id, "grupo_id": grupo.json()["id"]}, headers=headers)
+    assert unidad.status_code == 201
+    ruta = c.post("/api/v1/rutas", json={"origen": "Quito", "destino": "Cuenca", "duracion_estimada_horas": 8}, headers=headers)
+    assert ruta.status_code == 201
+    frecuencia = {"ruta_id": ruta.json()["id"], "bus_id": unidad.json()["id"], "grupo_id": grupo.json()["id"], "fecha_inicio": str(hoy()),
+                  "hora_salida": "12:00", "precio": 20, "resolucion_ant": "TEST"}
+    assert c.post("/api/v1/frecuencias", json=frecuencia, headers=headers).status_code == 201
+
+
+
+def test_cooperativa_genera_credenciales_sin_cedula(entorno, monkeypatch):
+    c, sessions, estado = entorno
+    estado["usuario"] = 5
+    monkeypatch.setenv("JWT_SECRET_KEY", "clave-exclusiva-de-pruebas-de-cooperativas")
+
+    for nombre in ("Cooperativa Águilas", "Cooperativa Aguilas Plus"):
+        respuesta = c.post("/api/v1/cooperativas", json={"nombre": nombre})
+        assert respuesta.status_code == 201
+        assert respuesta.headers["Cache-Control"] == "no-store"
+        credenciales = respuesta.json()["credenciales"]
+        assert credenciales["correo"].startswith("admin.cooperativa-aguilas")
+        assert credenciales["correo"].endswith("@cooperativas.invalid")
+        assert len(credenciales["password"]) >= 24
+        login = c.post("/api/v1/auth/login", json=credenciales)
+        assert login.status_code == 200
+        assert login.json()["usuario"]["cedula"] is None
+        with sessions() as db:
+            cuenta = db.get(Usuario, login.json()["usuario"]["id"])
+            assert cuenta.cooperativa_id == respuesta.json()["id"]
+            assert cuenta.password_hash != credenciales["password"]
+        ficha = c.get(f"/api/v1/cooperativas/{respuesta.json()['id']}/ficha").json()
+        assert "credenciales" not in ficha
+        assert ficha["administradores"][0]["correo"] == credenciales["correo"]
