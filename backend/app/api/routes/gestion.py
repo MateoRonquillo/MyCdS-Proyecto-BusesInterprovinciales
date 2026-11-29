@@ -182,6 +182,11 @@ def crear_jornada(payload: JornadaDatos, db: Session = Depends(get_db), user: Us
     if not bus or not bus.activo:
         raise HTTPException(422, "Bus no disponible")
     verificar_alcance(db, user, bus.cooperativa_id)
+    jornadas = select(Jornada.id).where(Jornada.bus_id == bus.id, Jornada.fecha == payload.fecha)
+    if payload.frecuencia_id is not None:
+        jornadas = jornadas.where(Jornada.frecuencia_id.is_(None))
+    if db.scalar(jornadas.limit(1)) is not None:
+        raise HTTPException(409, "Un día de parada no puede coincidir con una salida del mismo bus")
     if payload.frecuencia_id:
         f = db.get(Frecuencia, payload.frecuencia_id)
         if not f or not f.activo or f.bus_id != bus.id:
