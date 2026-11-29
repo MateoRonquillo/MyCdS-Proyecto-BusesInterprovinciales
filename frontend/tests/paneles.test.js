@@ -1,7 +1,11 @@
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
+import { createRouter, createWebHistory } from 'vue-router'
+import ViajesView from '../src/views/cliente/ViajesView.vue'
+import { useReservaStore } from '../src/stores/reserva'
 import { readFileSync } from 'node:fs'
 const css = readFileSync('src/design-system.css', 'utf8')
 import { request, descargar } from '../src/services/http'
@@ -40,6 +44,90 @@ describe('Tema y destinos por provincia',()=>{
   await ciudad.setValue('Cuenca');expect(w.emitted('update:modelValue').at(-1)).toEqual(['Cuenca'])
   await w.setProps({modelValue:'Cuenca',origen:'Cuenca'});await nextTick();expect(w.emitted('update:modelValue').at(-1)).toEqual([''])
  })
+})
+
+it('sugiere ciudades sin exigir tildes y acepta la selección por teclado',async()=>{
+ request.mockResolvedValue({
+  ciudades:[{valor:'Baños',ciudad:'Baños',provincia:'Tungurahua'},{valor:'Cuenca',ciudad:'Cuenca',provincia:'Azuay'}],
+  conexiones:[{origen:'Quito',destino:'Baños'},{origen:'Loja',destino:'Cuenca'}],
+ })
+ const w=montar(SelectorDestino,{props:{modelValue:'',etiqueta:'Destino',origen:'Quito',compacto:true}})
+ await flushPromises()
+ const campo=w.get('[role=combobox]')
+ await campo.setValue('BAN')
+ expect(w.get('[role=option]').text()).toContain('Baños')
+ expect(w.text()).not.toContain('Cuenca')
+ await campo.trigger('keydown', { key:'ArrowDown' })
+ await campo.trigger('keydown', { key:'Enter' })
+ expect(campo.element.value).toBe('Baños')
+ expect(w.emitted('update:modelValue').at(-1)).toEqual(['Baños'])
+ await w.setProps({modelValue:'Baños',origen:'Loja'})
+ expect(campo.element.value).toBe('')
+ expect(w.emitted('update:modelValue').at(-1)).toEqual([''])
+})
+
+it('busca cupo para el grupo y conserva las categorías al abrir la reserva',async()=>{
+ sessionStorage.removeItem('reserva-borrador')
+ const urlOriginal=window.location.href
+ const estadoOriginal=window.history.state
+ const pinia=createPinia()
+ const router=createRouter({history:createWebHistory(),routes:[
+  {path:'/viajes',name:'viajes',component:ViajesView},
+  {path:'/reservar',name:'reservar',component:{template:'<p>Reserva</p>'}},
+ ]})
+ const api=vi.fn(async()=>({ok:true,json:async()=>({items:[
+  {...viaje, cooperativa:{id:1,nombre:'Cooperativa Test'}, duracion_min:480,
+   tipo_viaje:'CON_PARADAS', chasis:'Volvo', carroceria:'Marcopolo', fotografia_url:'/carretera-andina.webp',
+   disponibilidad_por_tipo:{VIP:1,NORMAL:4},tipos_asiento:['VIP','NORMAL']},
+  {...viaje, id:2, cooperativa:{id:2,nombre:'Otra cooperativa'}, duracion_min:480,
+   tipo_viaje:'DIRECTO', chasis:'Mercedes-Benz', carroceria:'Busscar',
+   disponibilidad_por_tipo:{VIP:1,NORMAL:4},tipos_asiento:['VIP','NORMAL']},
+ ]})}))
+ request.mockImplementation(async path=>path==='/destinos'?{ciudades:[],conexiones:[]}:[])
+ vi.stubGlobal('fetch',api)
+ try {
+  await router.push({name:'viajes',query:{origen:'Quito',destino:'Cuenca',fecha:viaje.fecha,asientos:2},
+   state:{tiposPasajero:['GENERAL','DISCAPACIDAD']}})
+  const w=montar({template:'<RouterView />'},{global:{plugins:[pinia,router]}})
+  await flushPromises()
+  expect(api.mock.calls[0][0]).toContain('cantidad_asientos=2')
+  expect(api.mock.calls[0][0]).not.toContain('DISCAPACIDAD')
+  expect(w.get('summary').text()).toBe('2 pasajeros')
+  const selector=w.get('.selector-pasajeros')
+  await selector.get('button[aria-label="Agregar un pasajero de la categoría Niño o adolescente"]').trigger('click')
+  expect(w.get('summary').text()).toBe('3 pasajeros')
+  expect(boton(w,'Elegir asientos')).toBeUndefined()
+  await w.get('form').trigger('submit')
+  await flushPromises()
+  expect(api.mock.calls[1][0]).toContain('cantidad_asientos=3')
+  const filtros=w.get('.filtros-card')
+  const [chasis,carroceria]=filtros.findAll('.filtros-bus select')
+  await chasis.setValue('volvo')
+  expect(w.findAll('article.viaje')).toHaveLength(1)
+  await carroceria.setValue('busscar')
+  expect(w.findAll('article.viaje')).toHaveLength(0)
+  await carroceria.setValue('marcopolo')
+  expect(w.findAll('article.viaje')).toHaveLength(1)
+  const filtroAsiento=filtros.findAll('select').find(select=>select.text().includes('VIP'))
+  await filtroAsiento.setValue('VIP')
+  expect(boton(w,'Elegir asientos')).toBeUndefined()
+  await filtroAsiento.setValue('NORMAL')
+  const detalles=w.get('details.viaje-bus')
+  expect(detalles.element.previousElementSibling.classList.contains('viaje-pie')).toBe(true)
+  expect(detalles.findAll('dt').map(campo=>campo.text())).toEqual(['Placa','Número de disco','Chasis','Carrocería','Tipos de asiento'])
+  expect(w.get('.viaje-coop').text()).toContain('Con paradas')
+  expect(detalles.get('img').attributes('src')).toBe('/carretera-andina.webp')
+  await detalles.get('img').trigger('error')
+  expect(detalles.text()).toContain('Fotografía no disponible.')
+  await boton(w,'Elegir asientos').trigger('click')
+  await flushPromises()
+  expect(useReservaStore(pinia).pasajeros.map(p=>p.tipo)).toEqual(['GENERAL','DISCAPACIDAD','NINO_ADOLESCENTE'])
+ } finally {
+  vi.unstubAllGlobals()
+  router.options.history.destroy()
+  window.history.replaceState(estadoOriginal,'',urlOriginal)
+  sessionStorage.removeItem('reserva-borrador')
+ }
 })
 
 describe('Navegación por rol',()=>{
@@ -117,7 +205,6 @@ describe('Gestión de catálogos',()=>{
   expect(frecuencia.get('select[id$="-bus_id"]').text()).toContain('AAA-0001')
  })
 })
-
 
 it('mantiene contraste de texto AA en los colores base de ambos temas',()=>{
  function luminancia(hex){if(hex.length===4)hex='#'+hex.slice(1).split('').map(c=>c+c).join('');const valores=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);return valores.reduce((v,c,i)=>v+c*[.2126,.7152,.0722][i],0)}

@@ -22,6 +22,7 @@ const enlaces = computed(() => {
   return [
     {nombre:'Resumen',ruta:'/admin',icono:'overview'}, {nombre:'Cooperativas',ruta:'/admin/cooperativas',icono:'building'},
     {nombre:'Flota',ruta:'/admin/buses',icono:'bus'}, {nombre:'Rutas',ruta:'/admin/rutas',icono:'route'},
+    {nombre:'Ciudades',ruta:'/operacion?seccion=ciudades',icono:'route'},
     {nombre:'Frecuencias',ruta:'/operacion?seccion=frecuencias',icono:'calendar'},
     {nombre:'Hoja de trabajo',ruta:'/operacion?seccion=jornadas',icono:'calendar'},
     {nombre:'Venta presencial',ruta:'/oficinista/ventas',icono:'ticket'},

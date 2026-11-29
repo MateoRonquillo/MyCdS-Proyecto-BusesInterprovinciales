@@ -11,6 +11,7 @@ export const FRANJAS = [
 export const ORDENES = [
   { valor: 'hora', etiqueta: 'Hora de salida' },
   { valor: 'precio', etiqueta: 'Menor precio' },
+  { valor: 'duracion', etiqueta: 'Menor duración' },
 ]
 
 const filtrosIniciales = () => ({
@@ -46,21 +47,26 @@ export const useViajesStore = defineStore('viajes', {
       state.resultados.forEach((v) => mapa.set(v.cooperativa.id, v.cooperativa.nombre))
       return [...mapa].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre))
     },
-    precioMinimo: (state) => (state.resultados.length ? Math.floor(Math.min(...state.resultados.map((v) => v.precio))) : 0),
-    precioMaximo: (state) => (state.resultados.length ? Math.ceil(Math.max(...state.resultados.map((v) => v.precio))) : 0),
+    precioMinimo: (state) => (state.resultados.length ? Math.min(...state.resultados.map((v) => v.precio)) : 0),
+    precioMaximo: (state) => (state.resultados.length ? Math.max(...state.resultados.map((v) => v.precio)) : 0),
     filtrosActivos(state) {
       const f = state.filtros
-      return [f.cooperativa !== '', f.franjas.length > 0, f.precioMax !== null && f.precioMax < this.precioMaximo, f.soloDisponibles, f.tipoAsiento, f.chasis, f.carroceria, f.tipoViaje].filter(Boolean).length
+      return [f.cooperativa !== '', f.franjas.length > 0, f.precioMax !== null && f.precioMax < this.precioMaximo,
+        f.soloDisponibles, f.tipoAsiento, f.tipoViaje, f.chasis, f.carroceria].filter(Boolean).length
     },
     viajesFiltrados(state) {
       const f = state.filtros
       const rangos = FRANJAS.filter((x) => f.franjas.includes(x.valor))
       const lista = state.resultados.filter((v) => {
         if (f.cooperativa !== '' && v.cooperativa.id !== Number(f.cooperativa)) return false
-        if (f.tipoAsiento && !v.tipos_asiento?.includes(f.tipoAsiento)) return false
-        if (f.chasis && !v.chasis?.toLowerCase().includes(f.chasis.toLowerCase())) return false
-        if (f.carroceria && !v.carroceria?.toLowerCase().includes(f.carroceria.toLowerCase())) return false
+        if (f.tipoAsiento) {
+          const libres = v.disponibilidad_por_tipo?.[f.tipoAsiento] ??
+            (v.tipos_asiento?.includes(f.tipoAsiento) ? v.asientos_disponibles : 0)
+          if (libres < (state.consulta?.cantidad_asientos ?? 1)) return false
+        }
         if (f.tipoViaje && v.tipo_viaje !== f.tipoViaje) return false
+        if (f.chasis && v.chasis?.trim().toLowerCase() !== f.chasis) return false
+        if (f.carroceria && v.carroceria?.trim().toLowerCase() !== f.carroceria) return false
         if (f.soloDisponibles && v.asientos_disponibles <= 0) return false
         if (f.precioMax !== null && v.precio > f.precioMax) return false
         if (rangos.length) {
@@ -84,15 +90,17 @@ export const useViajesStore = defineStore('viajes', {
     },
     async buscar(consulta) {
       this.consulta = { ...consulta }
+      const consultaActual = this.consulta
       this.estado = 'cargando'
       this.error = ''
       try {
         const { items } = await buscarViajes(consulta)
-        if (this.consulta.origen !== consulta.origen || this.consulta.destino !== consulta.destino || this.consulta.fecha !== consulta.fecha) return
+        if (this.consulta !== consultaActual) return
         this.resultados = items
         this.limpiarFiltros()
         this.estado = 'listo'
       } catch (e) {
+        if (this.consulta !== consultaActual) return
         this.resultados = []
         this.error = e.message
         this.estado = 'error'

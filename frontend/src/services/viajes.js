@@ -6,13 +6,17 @@ export const USAR_MOCKS =
 
 const PAUSA_SIMULADA_MS = 450
 
-export async function buscarViajes({ origen, destino, fecha }) {
+export async function buscarViajes({ origen, destino, fecha, cantidad_asientos }) {
   if (USAR_MOCKS) {
     await new Promise((resolve) => setTimeout(resolve, PAUSA_SIMULADA_MS))
-    return generarViajesMock({ origen, destino, fecha })
+    const resultado = generarViajesMock({ origen, destino, fecha })
+    if (!cantidad_asientos) return resultado
+    const items = resultado.items.filter(v => v.asientos_disponibles >= cantidad_asientos)
+    return { ...resultado, items, total: items.length }
   }
 
   const params = new URLSearchParams({ origen, destino, fecha })
+  if (cantidad_asientos) params.set('cantidad_asientos', cantidad_asientos)
   let respuesta
   try {
     respuesta = await fetch(`${API_URL}/api/v1/viajes?${params}`)

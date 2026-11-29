@@ -1,4 +1,4 @@
-export const SECCIONES_ADMIN = ['cooperativas', 'buses', 'rutas', 'frecuencias', 'jornadas', 'configuracion']
+export const SECCIONES_ADMIN = ['cooperativas', 'ciudades', 'buses', 'rutas', 'frecuencias', 'jornadas', 'configuracion']
 export const SECCIONES_COOPERATIVA = ['buses', 'frecuencias', 'jornadas']
 const RUTAS_ADMIN = { cooperativas: '/admin/cooperativas', buses: '/admin/buses', rutas: '/admin/rutas' }
 
