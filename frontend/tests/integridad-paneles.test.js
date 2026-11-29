@@ -130,3 +130,20 @@ it('separa la navegación personal del panel operativo y permite regresar al das
  expect(document.activeElement).toBe(w.get('.cuenta-panel').element)
  expect(w.get('a[href="/cooperativa"].volver').text()).toContain('Volver al dashboard')
 })
+
+it('diseña y renderiza la distribución visual de asientos en EditorDistribucion', async () => {
+ const EditorDistribucion = (await import('../src/components/admin/EditorDistribucion.vue')).default
+ const w = mount(EditorDistribucion, {
+  props: {
+   modelValue: {
+    pisos: 1,
+    tipos: ['Normal', 'VIP'],
+    asientos: [{ piso: 1, tipo: 'Normal' }, { piso: 1, tipo: 'VIP' }],
+    servicios: [{ piso: 1, tipo: 'Baño', zona: 'Parte trasera' }],
+   },
+   capacidad: 2,
+  },
+ })
+ expect(w.text()).toContain('Conductor')
+ expect(w.text()).toContain('Baño')
+})

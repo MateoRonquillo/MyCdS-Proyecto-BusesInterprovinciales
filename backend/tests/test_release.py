@@ -449,3 +449,215 @@ def test_cooperativa_genera_credenciales_sin_cedula(entorno, monkeypatch):
         ficha = c.get(f"/api/v1/cooperativas/{respuesta.json()['id']}/ficha").json()
         assert "credenciales" not in ficha
         assert ficha["administradores"][0]["correo"] == credenciales["correo"]
+
+
+def test_flota_modelos_plantillas_grupos_y_tripulacion(entorno):
+    c, sessions, estado = entorno
+    estado["usuario"] = 5  # Admin
+
+    # Modelo de bus
+    res_mod = c.post("/api/v1/modelos-bus", json={
+        "nombre": "Marcopolo Paradiso 1200",
+        "capacidad_asientos": 40,
+        "chasis": "Mercedes-Benz",
+        "carroceria": "Marcopolo",
+        "asientos_vip": "1,2,3,4"
+    })
+    assert res_mod.status_code == 201
+    modelo_id = res_mod.json()["id"]
+
+    estado["usuario"] = 4  # Gestor cooperativa 1
+
+    # Plantilla de asientos con distribución
+    distribucion = {
+        "pisos": 1,
+        "tipos": ["Semi Cama"],
+        "asientos": [{"piso": 1, "tipo": "VIP"}, {"piso": 1, "tipo": "Semi Cama"}],
+        "servicios": [{"piso": 1, "tipo": "Baño", "zona": "Parte trasera"}]
+    }
+    res_plan = c.post("/api/v1/plantillas-bus", json={
+        "nombre": "Plantilla Ejecutiva",
+        "cooperativa_id": 1,
+        "distribucion": distribucion,
+        "capacidad_asientos": 2
+    })
+    assert res_plan.status_code == 201
+    plantilla_id = res_plan.json()["id"]
+
+    # Grupo de buses
+    res_grp = c.post("/api/v1/grupos-bus", json={
+        "nombre": "Grupo Costa",
+        "cooperativa_id": 1,
+        "bus_ids": [1]
+    })
+    assert res_grp.status_code == 201
+    grupo_id = res_grp.json()["id"]
+
+    # Validación de fotografía de bus
+    foto_valida = imagen()
+    res_foto_invalida = c.post("/api/v1/buses", json={
+        "placa": "ABC-1234",
+        "numero_disco": "10",
+        "cooperativa_id": 1,
+        "capacidad_asientos": 10,
+        "fotografia_url": "data:image/png;base64," + ("A" * 700_000)
+    })
+    assert res_foto_invalida.status_code == 422
+
+    # Validación de identificadores (placa y disco)
+    res_placa_invalida = c.post("/api/v1/buses", json={
+        "placa": "invalida",
+        "numero_disco": "10",
+        "cooperativa_id": 1,
+        "capacidad_asientos": 10
+    })
+    assert res_placa_invalida.status_code == 422
+
+    # Alta de bus con tripulación completa, modelo, plantilla, grupo y fotografía
+    bus_payload = {
+        "placa": "PAA-1234",
+        "numero_disco": "D10",
+        "cooperativa_id": 1,
+        "capacidad_asientos": 2,
+        "modelo_id": modelo_id,
+        "plantilla_id": plantilla_id,
+        "grupo_id": grupo_id,
+        "fotografia_url": foto_valida,
+        "chofer": {
+            "nombre": "Chofer Asignado",
+            "correo": "chofer.asignado@test.ec",
+            "password": "contrasena-segura-chofer"
+        },
+        "ayudante": {
+            "nombre": "Ayudante Asignado",
+            "correo": "ayudante.asignado@test.ec",
+            "password": "contrasena-segura-ayudante"
+        }
+    }
+    res_bus = c.post("/api/v1/buses", json=bus_payload)
+    assert res_bus.status_code == 201
+    datos_bus = res_bus.json()
+    assert datos_bus["placa"] == "PAA-1234"
+    assert datos_bus["numero_disco"] == "D10"
+    assert datos_bus["grupo_id"] == grupo_id
+    assert datos_bus["modelo_id"] == modelo_id
+    assert datos_bus["plantilla_id"] == plantilla_id
+    assert datos_bus["chofer_id"] is not None
+    assert datos_bus["ayudante_id"] is not None
+
+    with sessions() as db:
+        chofer_creado = db.get(Usuario, datos_bus["chofer_id"])
+        assert chofer_creado.correo == "chofer.asignado@test.ec"
+        assert chofer_creado.rol == "chofer"
+        ayudante_creado = db.get(Usuario, datos_bus["ayudante_id"])
+        assert ayudante_creado.correo == "ayudante.asignado@test.ec"
+        assert ayudante_creado.rol == "ayudante"
+
+
+def test_planificacion_rotacion_cruces_y_asignacion(entorno):
+    c, sessions, estado = entorno
+    estado["usuario"] = 5  # Admin
+
+    # Ruta de vuelta
+    res_ruta = c.post("/api/v1/rutas", json={
+        "origen": "Cuenca",
+        "destino": "Quito",
+        "duracion_estimada_horas": 8,
+        "paradas": [{"ciudad": "Riobamba", "minutos": 240, "proporcion_tarifa": 0.5}]
+    })
+    assert res_ruta.status_code == 201
+    ruta_vuelta_id = res_ruta.json()["id"]
+
+    estado["usuario"] = 4  # Gestor cooperativa 1
+
+    # Crear grupo con bus 1
+    res_grp = c.post("/api/v1/grupos-bus", json={
+        "nombre": "Grupo Rotativo",
+        "cooperativa_id": 1,
+        "bus_ids": [1]
+    })
+    assert res_grp.status_code == 201
+    grupo_id = res_grp.json()["id"]
+
+    # Crear bus adicional para el grupo
+    res_b3 = c.post("/api/v1/buses", json={
+        "placa": "PAA-0003",
+        "numero_disco": "3",
+        "cooperativa_id": 1,
+        "capacidad_asientos": 20,
+        "grupo_id": grupo_id,
+        "chofer": {"nombre": "Chofer Tres", "correo": "chofer3@test.ec", "password": "contrasena-chofer3"},
+        "ayudante": {"nombre": "Ayudante Tres", "correo": "ayudante3@test.ec", "password": "contrasena-ayudante3"}
+    })
+    assert res_b3.status_code == 201
+    bus3_id = res_b3.json()["id"]
+
+    estado["usuario"] = 5  # Admin crea las frecuencias iniciales
+    res_f1 = c.post("/api/v1/frecuencias", json={
+        "ruta_id": 1,
+        "bus_id": 1,
+        "grupo_id": grupo_id,
+        "fecha_inicio": str(hoy()),
+        "hora_salida": "08:00",
+        "precio": 20.0,
+        "resolucion_ant": "ANT-ROT-01"
+    })
+    assert res_f1.status_code == 201
+    f1_id = res_f1.json()["id"]
+
+    res_f2 = c.post("/api/v1/frecuencias", json={
+        "ruta_id": ruta_vuelta_id,
+        "bus_id": bus3_id,
+        "grupo_id": grupo_id,
+        "fecha_inicio": str(hoy()),
+        "hora_salida": "10:00",
+        "precio": 20.0,
+        "resolucion_ant": "ANT-ROT-02"
+    })
+    assert res_f2.status_code == 201
+    f2_id = res_f2.json()["id"]
+
+    estado["usuario"] = 4  # Gestor cooperativa 1 planifica rotación
+
+    # Planificar rotación para 3 días
+    res_rot = c.post("/api/v1/jornadas/rotacion", params={
+        "grupo_id": grupo_id,
+        "fecha": str(hoy()),
+        "dias": 3
+    })
+    assert res_rot.status_code == 200
+    assert res_rot.json()["dias"] == 3
+
+    # Consultar jornadas y verificar que existen las asignaciones
+    res_jornadas = c.get("/api/v1/jornadas", params={"fecha": str(hoy()), "dias": 3})
+    assert res_jornadas.status_code == 200
+    jornadas = res_jornadas.json()
+    assert len(jornadas) >= 6
+
+    # Asignación manual con PUT /jornadas/asignacion
+    jornada_existente = next(j for j in jornadas if j["frecuencia_id"] == f1_id and j["fecha"] == str(hoy()))
+    res_asig = c.put("/api/v1/jornadas/asignacion", json={
+        "fecha": str(hoy()),
+        "bus_id": 1,
+        "frecuencia_id": f1_id
+    })
+    assert res_asig.status_code == 200
+
+    # Asignar tripulación a la jornada
+    res_trip = c.patch(f"/api/v1/jornadas/{jornada_existente['id']}/tripulacion", json={
+        "chofer_id": 3
+    })
+    assert res_trip.status_code == 200
+    assert res_trip.json()["chofer_id"] == 3
+
+    # Conflicto de cruce / solapamiento
+    res_conflicto = c.put("/api/v1/jornadas/asignacion", json={
+        "fecha": str(hoy()),
+        "bus_id": 1,
+        "frecuencia_id": f2_id
+    })
+    assert res_conflicto.status_code in (409, 422)
+
+    # Eliminar jornada
+    res_del = c.delete(f"/api/v1/jornadas/{jornada_existente['id']}")
+    assert res_del.status_code == 204
