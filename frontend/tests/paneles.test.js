@@ -56,7 +56,7 @@ describe('Reserva en línea',()=>{
    routes:[
     {path:'/viajes',name:'viajes',component:TarjetaViaje,props:{viaje:{...viaje,duracion_min:480}}},
     {path:'/reservar',name:'reservar',component:ReservaView},
-    {path:'/compras',name:'compras',component:{template:'<p>Compras</p>'}},
+    {path:'/compras',name:'compras',component:Compras},
    ],
   })
   const compra = {id:8,asiento:2,precio:20,estado:'PENDIENTE',vence_en:new Date(Date.now()+300000).toISOString()}
@@ -68,6 +68,7 @@ describe('Reserva en línea',()=>{
   }}))
   request.mockImplementation(async path => {
    if (path === '/auth/pasajero-registrado') return { nombre: 'Pasajera Prueba', correo: 'pasajera.registrada@example.test' }
+   if (path === '/reservas/historial') return [{...viaje,...compra,reserva_id:8,tipo_pasajero:'GENERAL',fecha_viaje:viaje.fecha}]
    return []
   })
   vi.stubGlobal('fetch',api)
@@ -100,6 +101,7 @@ describe('Reserva en línea',()=>{
    await boton(w,'Reservar y continuar al pago').trigger('click')
    await flushPromises()
    expect(router.currentRoute.value.fullPath).toBe('/compras?pagar=8')
+   expect(w.get('dialog[open]').text()).toContain('Transferencia bancaria')
    const reservaEnviada = api.mock.calls.find(([url])=>url.endsWith('/reservas/lote'))
    expect(JSON.parse(reservaEnviada[1].body).pasajeros[0]).toMatchObject({
     asiento:2,pasajero_nombre:'Pasajera Prueba',pasajero_correo:'pasajera.registrada@example.test',
@@ -151,6 +153,26 @@ describe('Venta presencial',()=>{
 })
 
 describe('Revisión de pagos y acceso',()=>{
+ it('muestra y aprueba los cinco boletos desde una sola revisión',async()=>{
+  const reservas=Array.from({length:5},(_,i)=>({reserva_id:i+1,pasajero_nombre:`Pasajero ${i+1}`,
+   precio:20,tipo_pasajero:i===4?'ADULTO_MAYOR':'GENERAL',estado:'PAGO_EN_REVISION',origen:'Quito',destino:'Cuenca'}))
+  const pagos=reservas.map(r=>({id:r.reserva_id,reserva_id:r.reserva_id,monto:20,lote_id:'compra',estado:'PENDIENTE',metodo_pago:'TRANSFERENCIA'}))
+  request.mockImplementation(async path=>path==='/reservas/historial'?reservas:path==='/pagos'?pagos:[])
+  const w=montar(Compras,{props:{oficina:true,vistaInicial:'pagos'}})
+  await flushPromises()
+  expect(w.findAll('button').filter(b=>b.text()==='Revisar pago')).toHaveLength(1)
+  await boton(w,'Revisar pago').trigger('click')
+  const revision=w.get('dialog[open]')
+  expect(revision.text()).toContain('USD 100.00')
+  expect(revision.findAll('tbody tr')).toHaveLength(5)
+  expect(boton(revision,'Aprobar y emitir 5 boletos').element.disabled).toBe(true)
+  await revision.get('input[type="checkbox"]').setValue(true)
+  await boton(revision,'Aprobar y emitir 5 boletos').trigger('click')
+  await flushPromises()
+  expect(request.mock.calls.filter(([path])=>path.endsWith('/aprobar'))).toEqual([
+   ['/pagos/1/aprobar',{method:'POST',body:JSON.stringify({descuento_verificado:true})}],
+  ])
+ })
  it('reinicia el respaldo de descuento y el motivo entre pagos distintos',async()=>{
   const reservas=[1,2].map(id=>({reserva_id:id,pasajero_nombre:`Pasajero ${id}`,precio:10,tipo_pasajero:'ADULTO_MAYOR',estado:'PAGO_EN_REVISION',origen:'Quito',destino:'Cuenca',fecha_viaje:'2030-01-01',hora_salida:'08:00',asiento:id}))
   request.mockImplementation(async path=>path==='/reservas/historial'?reservas:path==='/pagos'?[1,2].map(id=>({id,reserva_id:id,monto:10,estado:'PENDIENTE',metodo_pago:'TRANSFERENCIA'})):[])

@@ -102,8 +102,8 @@ def test_consulta_pasajero_por_cedula_para_cliente_y_ventanilla(entorno):
     assert c.post(url, json=datos).status_code == 403
 
 
-def test_reservas_en_lote_y_expiracion_de_plazo(entorno):
-    c, sessions, _ = entorno
+def test_compra_en_lote_expiracion_y_transferencia(entorno):
+    c, sessions, estado = entorno
     url = "/api/v1/reservas/lote"
     pasajero = {"frecuencia_id": 1, "fecha_viaje": str(hoy())}
     lote = {"pasajeros": [{**pasajero, "asiento": n} for n in (1, 2)]}
@@ -114,22 +114,68 @@ def test_reservas_en_lote_y_expiracion_de_plazo(entorno):
     vence = datetime.fromisoformat(primera["vence_en"])
     assert timedelta(minutes=4, seconds=58) <= vence - antes <= timedelta(minutes=5, seconds=2)
     assert primera["vence_en"] == segunda["vence_en"]
-    assert primera["compra_id"] and primera["compra_id"] == segunda["compra_id"]
     # El primer asiento libre del segundo lote no se guarda si el siguiente ya está ocupado.
     assert c.post(url, json={"pasajeros": [{**pasajero, "asiento": n} for n in (3, 2)]}).status_code == 409
     assert len(c.get("/api/v1/reservas").json()) == 2
 
+    ids = [primera["id"], segunda["id"]]
+    pago = dict(reserva_ids=ids, metodo_pago="TRANSFERENCIA", monto=40, referencia="PRUEBA-LOTE", comprobante=imagen())
+    assert c.post("/api/v1/pagos/lote", json={**pago, "monto": 20}).status_code == 422
+    envio = c.post("/api/v1/pagos/lote", json=pago)
+    assert envio.status_code == 201
+    assert [p["monto_lote"] for p in envio.json()] == [40, 40]
     vencida = c.post("/api/v1/reservas", json={**pasajero, "asiento": 4})
     assert vencida.status_code == 201
     id_vencida = vencida.json()["id"]
     with sessions() as db:
-        db.get(Reserva, id_vencida).vence_en = (antes - timedelta(seconds=1)).replace(tzinfo=None)
+        for reserva_id in [*ids, id_vencida]:
+            db.get(Reserva, reserva_id).vence_en = (antes - timedelta(seconds=1)).replace(tzinfo=None)
         db.commit()
 
     disponibilidad = c.get(f"/api/v1/reservas/disponibilidad/1?fecha={hoy()}").json()
     assert disponibilidad["asientos_ocupados"] == [1, 2]
-    assert c.get(f"/api/v1/reservas/{id_vencida}").json()["estado"] == "EXPIRADA"
+    assert c.post("/api/v1/pagos", json={
+        "reserva_id": id_vencida, "metodo_pago": "TRANSFERENCIA", "monto": 20,
+        "referencia": "FUERA-DE-PLAZO", "comprobante": imagen(),
+    }).status_code == 409
     assert c.post("/api/v1/reservas", json={**pasajero, "asiento": 4}).status_code == 201
+    estado["usuario"] = 5
+    assert c.post(f"/api/v1/pagos/{envio.json()[0]['id']}/aprobar").status_code == 200
+    assert all(c.get(f"/api/v1/reservas/{reserva_id}").json()["estado"] == "CONFIRMADA" for reserva_id in ids)
+
+
+def test_cinco_boletos_se_revisan_juntos(entorno):
+    c, sessions, estado = entorno
+    pasajeros = [{"frecuencia_id": 1, "fecha_viaje": str(hoy()), "asiento": n} for n in range(1, 6)]
+    pasajeros[-1].update(tipo_pasajero="ADULTO_MAYOR", pasajero_cedula="1710034073")
+    compra = c.post("/api/v1/reservas/lote", json={"pasajeros": pasajeros})
+    assert compra.status_code == 201
+    reservas = compra.json()
+    compra_id = reservas[0]["compra_id"]
+    assert compra_id and {r["compra_id"] for r in reservas} == {compra_id}
+    ids = [r["id"] for r in reservas]
+    datos = dict(metodo_pago="TRANSFERENCIA", referencia="DEMO-CINCO", comprobante=imagen())
+    assert c.post("/api/v1/pagos", json={**datos, "reserva_id": ids[0], "monto": 20}).status_code == 422
+    datos.update(reserva_ids=ids, monto=90)
+    envio = c.post("/api/v1/pagos/lote", json=datos)
+    assert envio.status_code == 201
+    pagos = envio.json()
+    assert pagos[0]["lote_id"] and len({p["lote_id"] for p in pagos}) == 1
+    assert c.delete(f"/api/v1/reservas/{ids[0]}").status_code == 409
+    estado["usuario"] = 2
+    assert c.post(f"/api/v1/pagos/{pagos[1]['id']}/rechazar", json={"motivo": "Comprobante ilegible"}).status_code == 200
+    assert {c.get(f"/api/v1/pagos/{p['id']}").json()["estado"] for p in pagos} == {"RECHAZADO"}
+    estado["usuario"] = 1
+    assert {c.get(f"/api/v1/reservas/{reserva_id}").json()["estado"] for reserva_id in ids} == {"PENDIENTE"}
+    pagos = c.post("/api/v1/pagos/lote", json=datos).json()
+    estado["usuario"] = 2
+    revision = f"/api/v1/pagos/{pagos[2]['id']}/aprobar"
+    assert c.post(revision).status_code == 422
+    assert c.post(revision, json={"descuento_verificado": True}).status_code == 200
+    assert c.post(f"/api/v1/pagos/{pagos[0]['id']}/aprobar").status_code == 409
+    assert all(c.get(f"/api/v1/reservas/{reserva_id}").json()["estado"] == "CONFIRMADA" for reserva_id in ids)
+    with sessions() as db:
+        assert len(list(db.scalars(select(Boleto).where(Boleto.reserva_id.in_(ids))))) == 5
 
 
 def test_tramos_no_superpuestos_y_cancelacion(entorno):
