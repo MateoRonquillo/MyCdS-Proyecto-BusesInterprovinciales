@@ -34,5 +34,6 @@ class CalculoTarifaResponse(BaseModel):
     precio_unitario: float
     descuento_total: float
     subtotal: float
+    impuestos: float = 0.0
     total: float
     detalle: list[ImportePasajero]

@@ -1,9 +1,9 @@
 """Reglas compartidas para rutas, ocupación por tramo y avisos transaccionales."""
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select
+from sqlalchemy import and_, delete, select
 from sqlalchemy.orm import Session
 
 from app.models.core_models import Bus, Cooperativa, Frecuencia, Jornada, Notificacion, OcupacionAsiento, Parada, Reserva, Ruta
@@ -11,6 +11,32 @@ from app.models.core_models import Bus, Cooperativa, Frecuencia, Jornada, Notifi
 
 def hoy():
     return datetime.now(ZoneInfo("America/Guayaquil")).date()
+
+
+def ahora_utc():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def plazo_vencido():
+    return and_(Reserva.estado == "PENDIENTE", Reserva.vence_en.is_not(None), Reserva.vence_en <= ahora_utc())
+
+
+def ocupa_asiento():
+    return and_(Reserva.estado.notin_(["CANCELADA", "EXPIRADA"]), ~plazo_vencido())
+
+
+def vencer_reserva(db, reserva):
+    reserva.estado = "EXPIRADA"
+    sincronizar_ocupacion(db, reserva)
+
+
+def liberar_plazos_vencidos(db, frecuencia_id, fecha):
+    consulta = select(Reserva).where(
+        Reserva.frecuencia_id == frecuencia_id, Reserva.fecha_viaje == fecha, plazo_vencido()
+    ).order_by(Reserva.id).with_for_update()
+    for reserva in db.scalars(consulta):
+        vencer_reserva(db, reserva)
+    db.flush()
 
 
 def puntos_ruta(db: Session, ruta: Ruta):
@@ -29,7 +55,7 @@ def tramo(db, frecuencia, origen=0, destino=None):
     return puntos, destino
 
 
-def bus_disponible(db, frecuencia, fecha):
+def bus_disponible(db, frecuencia, fecha, bloquear=False):
     bus = db.get(Bus, frecuencia.bus_id)
     coop = db.get(Cooperativa, bus.cooperativa_id) if bus else None
     if not bus or not bus.activo or not coop or not coop.activo:

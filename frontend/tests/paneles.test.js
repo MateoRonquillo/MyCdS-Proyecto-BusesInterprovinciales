@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { readFileSync } from 'node:fs'
 const css = readFileSync('src/design-system.css', 'utf8')
 import { request, descargar } from '../src/services/http'
@@ -10,6 +11,8 @@ import { useTemaStore } from '../src/stores/tema'
 import { useDestinosStore } from '../src/stores/destinos'
 import ThemePicker from '../src/components/ui/ThemePicker.vue'
 import SelectorDestino from '../src/components/cliente/SelectorDestino.vue'
+import TarjetaViaje from '../src/components/cliente/TarjetaViaje.vue'
+import ReservaView from '../src/views/cliente/ReservaView.vue'
 import AdminSidebar from '../src/components/admin/AdminSidebar.vue'
 import Venta from '../src/views/oficinista/VentaPresencialView.vue'
 import Compras from '../src/views/cliente/ComprasView.vue'
@@ -42,6 +45,72 @@ describe('Tema y destinos por provincia',()=>{
  })
 })
 
+describe('Reserva en línea',()=>{
+ it('exige elegir asientos antes de pedir pasajeros y completa datos por cédula',async()=>{
+  sessionStorage.removeItem('reserva-borrador')
+  const pinia = createPinia()
+  const auth = useAuthStore(pinia)
+  auth.usuario = { nombre:'Pasajera Prueba', cedula:'1710034073', correo:'pasajera@example.test', rol:'cliente' }
+  const router = createRouter({
+   history:createMemoryHistory(),
+   routes:[
+    {path:'/viajes',name:'viajes',component:TarjetaViaje,props:{viaje:{...viaje,duracion_min:480}}},
+    {path:'/reservar',name:'reservar',component:ReservaView},
+    {path:'/compras',name:'compras',component:{template:'<p>Compras</p>'}},
+   ],
+  })
+  const compra = {id:8,asiento:2,precio:20,estado:'PENDIENTE',vence_en:new Date(Date.now()+300000).toISOString()}
+  const api = vi.fn(async url => ({ok:true,json:async()=>{
+   if (url.includes('/disponibilidad/')) return {capacidad_total:4,asientos_ocupados:[1]}
+   if (url.endsWith('/tarifas/calcular')) return {subtotal:20,descuento_total:0,impuestos:0,total:20,detalle:[{precio_unitario:20,descuento:0,total:20}]}
+   if (url.endsWith('/reservas/lote')) return [compra]
+   throw new Error(`Ruta inesperada: ${url}`)
+  }}))
+  request.mockImplementation(async path => {
+   if (path === '/auth/pasajero-registrado') return { nombre: 'Pasajera Prueba', correo: 'pasajera.registrada@example.test' }
+   return []
+  })
+  vi.stubGlobal('fetch',api)
+  try {
+   await router.push('/viajes')
+   const w = montar({template:'<RouterView />'},{global:{plugins:[pinia,router]}})
+   await boton(w,'Seleccionar').trigger('click')
+   await flushPromises()
+   expect(boton(w,'Continuar a pasajeros').element.disabled).toBe(true)
+   expect(w.text()).not.toContain('Nombres y apellidos')
+   await w.get('button[aria-label^="Asiento 2,"]').trigger('click')
+   await boton(w,'Continuar a pasajeros').trigger('click')
+   expect(w.text()).toContain('Pasajero 1 · Asiento 2')
+   expect(w.text()).toContain('Nombres y apellidos')
+   expect(w.get('input[type="email"]').element.value).toBe('pasajera@example.test')
+   await w.get('input[inputmode="numeric"]').setValue('3000000004')
+   await boton(w,'Buscar pasajero registrado').trigger('click')
+   await flushPromises()
+   expect(request).toHaveBeenCalledWith('/auth/pasajero-registrado', {method:'POST',body:JSON.stringify({cedula:'3000000004'})})
+   const correo = w.get('input[type="email"]')
+   expect(correo.element.value).toBe('pasajera.registrada@example.test')
+   await correo.setValue('correo-invalido')
+   await boton(w,'Ver resumen').trigger('click')
+   expect(w.text()).toContain('Ingresa un correo electrónico válido.')
+   await correo.setValue('pasajera.registrada@example.test')
+   await boton(w,'Ver resumen').trigger('click')
+   await flushPromises()
+   expect(w.text()).toContain('Precio unitario')
+   expect(w.text()).toContain('Total a pagar')
+   await boton(w,'Reservar y continuar al pago').trigger('click')
+   await flushPromises()
+   expect(router.currentRoute.value.fullPath).toBe('/compras?pagar=8')
+   const reservaEnviada = api.mock.calls.find(([url])=>url.endsWith('/reservas/lote'))
+   expect(JSON.parse(reservaEnviada[1].body).pasajeros[0]).toMatchObject({
+    asiento:2,pasajero_nombre:'Pasajera Prueba',pasajero_correo:'pasajera.registrada@example.test',
+   })
+  } finally {
+   vi.unstubAllGlobals()
+   sessionStorage.removeItem('reserva-borrador')
+  }
+ })
+})
+
 describe('Navegación por rol',()=>{
  for(const [rol,permitido,prohibido] of [['admin','Configuración',null],['cooperativa','Mi flota','Venta presencial'],['oficinista','Nueva venta','Configuración'],['chofer','Control de abordaje','Mi flota'],['ayudante','Control de abordaje','Revisión de pagos']]){
   it(`ofrece los accesos correspondientes a ${rol}`,async()=>{
@@ -59,6 +128,7 @@ describe('Venta presencial',()=>{
    if(path.startsWith('/viajes?'))return {items:[viaje]}
    if(path.startsWith('/reservas/disponibilidad/'))return {capacidad_total:5,asientos_ocupados:[3]}
    if(path==='/tarifas/calcular')return {total:20,descuento_total:0}
+   if(path==='/auth/pasajero-registrado')return {nombre:'Pasajero Prueba'}
    if(path==='/ventas/presencial'){intentos++;if(intentos===1)throw new TypeError('Conexión interrumpida');return {reserva_id:5,pago_id:2,precio:20,asiento:2,estado:'CONFIRMADA'}}
    return []
   })
@@ -69,7 +139,10 @@ describe('Venta presencial',()=>{
   await w.get('form').trigger('submit');await flushPromises();await boton(w,'Elegir viaje').trigger('click');await flushPromises()
   expect(w.find('button[aria-label="Asiento 3, normal, ocupado"]').attributes('disabled')).toBeDefined()
   await w.get('button[aria-label="Asiento 2, normal, libre"]').trigger('click');await boton(w,'Continuar con el pasajero').trigger('click')
-  const inputs=w.findAll('input');await inputs[0].setValue('Pasajero Prueba');await inputs[1].setValue('1710034065')
+  await w.get('input[inputmode="numeric"]').setValue('1710034065')
+  await boton(w,'Buscar pasajero registrado').trigger('click');await flushPromises()
+  expect(request).toHaveBeenCalledWith('/auth/pasajero-registrado', {method:'POST',body:JSON.stringify({cedula:'1710034065'})})
+  expect(w.get('input[autocomplete="name"]').element.value).toBe('Pasajero Prueba')
   await w.get('form').trigger('submit');await flushPromises();expect(w.text()).toContain('Conexión interrumpida');expect(w.text()).toContain('Reintentar la misma venta')
   await w.get('form').trigger('submit');await flushPromises();expect(w.text()).toContain('Venta completada')
   const llamadas=request.mock.calls.filter(([path])=>path==='/ventas/presencial');expect(llamadas).toHaveLength(2);expect(llamadas[0][1].body).toBe(llamadas[1][1].body)

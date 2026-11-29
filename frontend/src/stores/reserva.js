@@ -14,9 +14,9 @@ export const useReservaStore = defineStore('reserva', {
   state: () => ({ viaje: null, pasajeros: [], creadas: [], ...leer() }),
 
   actions: {
-    iniciar(viaje) {
+    iniciar(viaje, tipos = ['GENERAL']) {
       this.viaje = { ...viaje }
-      this.pasajeros = [nuevoPasajero()]
+      this.pasajeros = tipos.map(tipo => ({ ...nuevoPasajero(), tipo }))
       this.creadas = []
       this.guardar()
     },
