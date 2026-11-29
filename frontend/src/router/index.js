@@ -42,6 +42,7 @@ const routes = [
   { path: '/configuracion/cooperativa', component: () => import('../views/admin/OperacionView.vue'), props:{catalogo:'mi-cooperativa'}, meta: { requiresAuth:true, role:'COOPERATIVA', soloCooperativa:true } },
   { path: '/cooperativa', component: () => import('../views/panel/ResumenView.vue'), meta: { requiresAuth: true, role: 'COOPERATIVA' } },
   { path: '/operacion', component: () => import('../views/admin/OperacionView.vue'), meta: { requiresAuth: true, role: 'COOPERATIVA' } },
+  { path: '/promociones', component: () => import('../views/admin/PromocionesView.vue'), meta: { requiresAuth: true, role: 'COOPERATIVA' } },
   { path: '/abordaje/ventas', component: () => import('../views/oficinista/VentaPresencialView.vue'), props: { porAsignacion: true }, meta: { requiresAuth: true, ventaAsignada: true } },
   { path: '/abordaje', component: () => import('../views/personal/AbordajeView.vue'), meta: { requiresAuth: true, role: 'PERSONAL' } },
   { path: '/:pathMatch(.*)*', redirect: '/' },

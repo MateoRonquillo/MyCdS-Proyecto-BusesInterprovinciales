@@ -18,16 +18,19 @@ const enlaces = computed(() => {
   if (auth.rolFront === 'COOPERATIVA') return [
     {nombre:'Resumen',ruta:'/cooperativa',icono:'overview'}, {nombre:'Mi flota',ruta:'/operacion?seccion=buses',icono:'bus'},
     {nombre:'Frecuencias',ruta:'/operacion?seccion=frecuencias',icono:'route'}, {nombre:'Hoja de trabajo',ruta:'/operacion?seccion=jornadas',icono:'calendar'},
+    {nombre:'Promociones',ruta:'/promociones',icono:'wallet'},
   ]
   return [
     {nombre:'Resumen',ruta:'/admin',icono:'overview'}, {nombre:'Cooperativas',ruta:'/admin/cooperativas',icono:'building'},
     {nombre:'Flota',ruta:'/admin/buses',icono:'bus'}, {nombre:'Rutas',ruta:'/admin/rutas',icono:'route'},
     {nombre:'Ciudades',ruta:'/operacion?seccion=ciudades',icono:'route'},
+    {nombre:'Promociones',ruta:'/promociones',icono:'wallet'},
     {nombre:'Frecuencias',ruta:'/operacion?seccion=frecuencias',icono:'calendar'},
     {nombre:'Hoja de trabajo',ruta:'/operacion?seccion=jornadas',icono:'calendar'},
     {nombre:'Venta presencial',ruta:'/oficinista/ventas',icono:'ticket'},
     {nombre:'Reservas y pagos',ruta:'/oficinista/pagos',icono:'wallet'}, {nombre:'Abordaje',ruta:'/abordaje',icono:'scan'},
     {nombre:'Identidad del servicio',ruta:'/operacion?seccion=configuracion',icono:'settings'},
+    {nombre:'Tarifa de promociones',ruta:'/promociones?configurar=1',icono:'wallet'},
   ]
 })
 </script>
