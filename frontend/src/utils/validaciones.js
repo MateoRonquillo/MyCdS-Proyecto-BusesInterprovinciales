@@ -1,7 +1,7 @@
 export function validarCedula(cedula = '') {
   if (!/^\d{10}$/.test(cedula)) return false
   const provincia = Number(cedula.slice(0, 2))
-  if (provincia < 1 || provincia > 24) return false
+  if ((provincia < 1 || provincia > 24) && provincia !== 30) return false
   if (Number(cedula[2]) > 5) return false
   const coeficientes = [2, 1, 2, 1, 2, 1, 2, 1, 2]
   const suma = coeficientes.reduce((acc, k, i) => {

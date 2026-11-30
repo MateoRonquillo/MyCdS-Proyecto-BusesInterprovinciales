@@ -15,7 +15,7 @@ from app.db.database import get_db
 from app.models.core_models import (Usuario, Cooperativa, Bus, Ruta, Frecuencia, Jornada,
     Reserva, Pago, PagoEstadoHistorial, Boleto, Abordaje, VentaPresencial, CorreoBoleto)
 from app.schemas.reservas import ReservaCreate
-from app.services.operacion import hoy, tramo, puntos_ruta, bus_disponible, cedula_valida, sincronizar_ocupacion, notificar
+from app.services.operacion import hoy, tramo, puntos_ruta, bus_disponible, cedula_valida, sincronizar_ocupacion, notificar, liberar_plazos_vencidos, ocupa_asiento
 from app.services.correo_boletos import direccion_correo, encolar_boleto
 from app.services.tarifas import calcular_pasajero, TipoPasajero
 
@@ -189,18 +189,20 @@ def venta_presencial(payload: VentaRequest, response: Response, db: Session = De
         raise HTTPException(422, 'Cédula ecuatoriana inválida')
     if payload.tipo_pasajero != TipoPasajero.GENERAL and not payload.descuento_verificado:
         raise HTTPException(422, 'Verifique la cédula y el respaldo del descuento')
-    bus = bus_disponible(db, frecuencia, payload.fecha_viaje)
+    bus = bus_disponible(db, frecuencia, payload.fecha_viaje, bloquear=True)
     puntos, destino = tramo(db, frecuencia, payload.origen_orden, payload.destino_orden)
     if payload.asiento > bus.capacidad_asientos:
         raise HTTPException(422, 'El asiento supera la capacidad del bus')
+    liberar_plazos_vencidos(db, frecuencia.id, payload.fecha_viaje)
     if db.scalar(select(Reserva.id).where(Reserva.frecuencia_id == frecuencia.id,
         Reserva.fecha_viaje == payload.fecha_viaje, Reserva.asiento == payload.asiento,
-        Reserva.estado.notin_(['CANCELADA','EXPIRADA']), Reserva.origen_orden < destino,
+        ocupa_asiento(), Reserva.origen_orden < destino,
         Reserva.destino_orden > payload.origen_orden)):
         raise HTTPException(409, 'El asiento ya está reservado para este viaje')
     _, _, precio = calcular_pasajero(round(frecuencia.precio * (puntos[destino][2] - puntos[payload.origen_orden][2]),2), payload.tipo_pasajero)
     try:
         reserva = Reserva(usuario_id=user.id, frecuencia_id=frecuencia.id, fecha_viaje=payload.fecha_viaje,
+            bus_asignado_id=bus.id if frecuencia.grupo_id else None,
             asiento=payload.asiento, origen_orden=payload.origen_orden, destino_orden=destino,
             pasajero_nombre=payload.pasajero_nombre.strip(), pasajero_cedula=payload.pasajero_cedula,
             tipo_pasajero=payload.tipo_pasajero.value, precio=float(precio), estado='CONFIRMADA')

@@ -6,19 +6,20 @@ from datetime import timedelta
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_user, require_roles
+from app.core.roles import Role, normalize_role
 from app.core.security import create_access_token
 from app.db.database import get_db
 from app.models.core_models import Usuario
 from app.schemas.auth import LoginRequest, LoginResponse, UserResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.services.auth import authenticate_user, password_hash, verify_password
-from app.services.operacion import ahora_utc
 from app.services.correo import correo_configurado, enviar_correo
+from app.services.operacion import ahora_utc, cedula_valida
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
@@ -157,6 +158,36 @@ def cambiar_contrasena(
         raise HTTPException(409, "La cuenta cambió durante la operación. Vuelve a ingresar tu contraseña actual.")
     db.commit()
     return Response(status_code=204)
+
+
+class ConsultaPasajero(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    cedula: str = Field(min_length=10, max_length=10)
+
+    @field_validator("cedula")
+    @classmethod
+    def validar_cedula(cls, valor):
+        if not cedula_valida(valor):
+            raise ValueError("Cédula ecuatoriana inválida")
+        return valor
+
+
+@router.post("/pasajero-registrado")
+def consultar_pasajero(
+    payload: ConsultaPasajero,
+    response: Response,
+    db: Session = Depends(get_db),
+    user: Usuario = Depends(require_roles(Role.CLIENTE, Role.OFICINISTA, Role.ADMINISTRADOR)),
+):
+    cuenta = db.scalar(select(Usuario).where(Usuario.cedula == payload.cedula, Usuario.activo.is_(True)))
+    if not cuenta or normalize_role(cuenta.rol) != Role.CLIENTE:
+        raise HTTPException(404, "No encontramos un pasajero registrado con esa cédula.",
+                            headers={"Cache-Control": "no-store"})
+    response.headers["Cache-Control"] = "no-store"
+    datos = {"nombre": cuenta.nombre}
+    if normalize_role(user.rol) == Role.CLIENTE:
+        datos["correo"] = cuenta.correo
+    return datos
 
 
 @router.patch("/me", response_model=UserResponse)
