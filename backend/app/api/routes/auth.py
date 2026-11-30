@@ -1,6 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+import hashlib
+import logging
+import os
+import secrets
+from datetime import timedelta
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, require_roles
@@ -9,8 +17,9 @@ from app.core.security import create_access_token
 from app.db.database import get_db
 from app.models.core_models import Usuario
 from app.schemas.auth import LoginRequest, LoginResponse, UserResponse
-from app.services.auth import authenticate_user
-from app.services.operacion import cedula_valida
+from app.services.auth import authenticate_user, password_hash, verify_password
+from app.services.correo import correo_configurado, enviar_correo
+from app.services.operacion import ahora_utc, cedula_valida
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
@@ -90,6 +99,67 @@ def read_current_user(user: Usuario = Depends(get_current_user)) -> Usuario:
     return user
 
 
+class PerfilPersonal(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    nombre: str = Field(min_length=2, max_length=100)
+
+
+class CambioContrasena(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    actual: str = Field(min_length=1, max_length=1024)
+    nueva: str = Field(min_length=12, max_length=128)
+
+
+class CambioCorreo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    correo: str = Field(min_length=5, max_length=100, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+    actual: str = Field(min_length=1, max_length=1024)
+
+    @field_validator("correo", mode="before")
+    @classmethod
+    def normalizar(cls, valor):
+        return valor.strip().lower() if isinstance(valor, str) else valor
+
+
+@router.put("/me/correo", response_model=UserResponse)
+def cambiar_correo(payload: CambioCorreo, user: Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+    hash_actual = user.password_hash
+    if not hash_actual or not verify_password(payload.actual, hash_actual):
+        raise HTTPException(400, "La contraseña actual es incorrecta.")
+    try:
+        cambio = db.execute(update(Usuario).where(
+            Usuario.id == user.id, Usuario.password_hash == hash_actual,
+            Usuario.correo == user.correo, Usuario.activo.is_(True),
+        ).values(correo=payload.correo, recuperacion_hash=None, recuperacion_vence=None))
+        if cambio.rowcount != 1:
+            db.rollback()
+            raise HTTPException(409, "La cuenta cambió durante la operación. Vuelve a intentarlo.")
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Ese correo ya está registrado.") from None
+    return db.get(Usuario, user.id)
+
+
+@router.put("/me/contrasena", status_code=204)
+def cambiar_contrasena(
+    payload: CambioContrasena, user: Usuario = Depends(get_current_user), db: Session = Depends(get_db),
+):
+    hash_actual = user.password_hash
+    if not hash_actual or not verify_password(payload.actual, hash_actual):
+        raise HTTPException(400, "La contraseña actual es incorrecta.")
+    if payload.actual == payload.nueva or not payload.nueva.strip():
+        raise HTTPException(422, "Elige una contraseña nueva distinta de la actual y con al menos un carácter distinto de un espacio.")
+    cambio = db.execute(update(Usuario).where(
+        Usuario.id == user.id, Usuario.password_hash == hash_actual, Usuario.activo.is_(True),
+    ).values(password_hash=password_hash.hash(payload.nueva), recuperacion_hash=None, recuperacion_vence=None))
+    if cambio.rowcount != 1:
+        db.rollback()
+        raise HTTPException(409, "La cuenta cambió durante la operación. Vuelve a ingresar tu contraseña actual.")
+    db.commit()
+    return Response(status_code=204)
+
+
 class ConsultaPasajero(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     cedula: str = Field(min_length=10, max_length=10)
@@ -118,6 +188,15 @@ def consultar_pasajero(
     if normalize_role(user.rol) == Role.CLIENTE:
         datos["correo"] = cuenta.correo
     return datos
+
+
+@router.patch("/me", response_model=UserResponse)
+def actualizar_perfil(payload: PerfilPersonal, user: Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+    cuenta = db.get(Usuario, user.id)
+    cuenta.nombre = payload.nombre
+    db.commit()
+    db.refresh(cuenta)
+    return cuenta
 
 from pwdlib import PasswordHash
 from app.schemas.auth import RegistroRequest
