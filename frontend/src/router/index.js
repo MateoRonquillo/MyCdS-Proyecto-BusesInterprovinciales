@@ -43,8 +43,8 @@ const routes = [
   { path: '/cooperativa', component: () => import('../views/panel/ResumenView.vue'), meta: { requiresAuth: true, role: 'COOPERATIVA' } },
   { path: '/operacion', component: () => import('../views/admin/OperacionView.vue'), meta: { requiresAuth: true, role: 'COOPERATIVA' } },
   { path: '/promociones', component: () => import('../views/admin/PromocionesView.vue'), meta: { requiresAuth: true, role: 'COOPERATIVA' } },
-  { path: '/abordaje/ventas', component: () => import('../views/oficinista/VentaPresencialView.vue'), props: { porAsignacion: true }, meta: { requiresAuth: true, ventaAsignada: true } },
   { path: '/abordaje', component: () => import('../views/personal/AbordajeView.vue'), meta: { requiresAuth: true, role: 'PERSONAL' } },
+  { path: '/venta-en-ruta', name: 'venta-en-ruta', component: () => import('../views/personal/VentaEnRutaView.vue'), meta: { requiresAuth: true, rolUsuario: 'chofer' } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
@@ -62,11 +62,12 @@ router.beforeEach((to) => {
     if (!auth.estaAutenticado) {
       return { name: 'login', query: { redirect: to.fullPath } }
     }
+    if (to.meta.rolUsuario && auth.usuario.rol !== to.meta.rolUsuario) return auth.rutaInicio
     const permitido =
       !to.meta.role ||
       auth.rolFront === to.meta.role ||
       (auth.rolFront === 'ADMINISTRADOR' && !to.meta.soloCooperativa)
-    if (!permitido || (to.meta.ventaAsignada && !['chofer', 'ayudante'].includes(auth.usuario?.rol))) return auth.rutaInicio
+    if (!permitido) return auth.rutaInicio
     if (to.path === '/operacion') {
       const destino = destinoCatalogo(auth.rolFront, to.query.seccion)
       if (router.resolve(destino).fullPath !== to.fullPath) {
