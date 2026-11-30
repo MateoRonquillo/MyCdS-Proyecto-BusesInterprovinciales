@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { request } from '../services/http'
 export const useAppStore = defineStore('app', {
-  state: () => ({ nombre: 'Pasajes EC', logo_url: null, color_principal: '#146d83', soporte: '', redes_sociales: '' }),
+  state: () => ({ nombre: 'Pasajes EC', logo_url: null, color_principal: '#146d83', soporte: '', redes_sociales: '', aviso_operativo: '' }),
   actions: {
     async cargar() {
       try {

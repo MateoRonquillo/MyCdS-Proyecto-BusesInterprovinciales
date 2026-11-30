@@ -763,3 +763,59 @@ def test_planificacion_rotacion_cruces_y_asignacion(entorno):
     # Eliminar jornada
     res_del = c.delete(f"/api/v1/jornadas/{jornada_existente['id']}")
     assert res_del.status_code == 204
+
+
+def test_promocion_pagada_se_publica_solo_despues_de_revision(entorno):
+    c, _, estado = entorno
+    estado["usuario"] = 5
+    condiciones = {"precio_diario": 5.25, "instrucciones": "Instrucciones de transferencia de prueba"}
+    assert c.put("/api/v1/promociones/condiciones", json=condiciones).status_code == 200
+    assert "instrucciones_promocion" not in c.get("/api/v1/configuracion").json()
+    estado["usuario"] = 4
+    recibo = {"ruta_id": 1, "desde": str(hoy()), "hasta": str(hoy() + timedelta(days=1)),
+              "monto": 10.50, "referencia": "PROMO-TEST", "comprobante": imagen()}
+    assert c.post("/api/v1/promociones", json={**recibo, "monto": 5.25}).status_code == 409
+    solicitud = c.post("/api/v1/promociones", json=recibo)
+    assert solicitud.status_code == 201
+    id_promo = solicitud.json()["id"]
+    assert c.get("/api/v1/rutas-destacadas").json() == []
+
+    assert c.patch(f"/api/v1/promociones/{id_promo}", json={"estado": "APROBADA", "comprobante_verificado": True}).status_code == 403
+    estado["usuario"] = 5
+    assert c.get(f"/api/v1/promociones/{id_promo}/comprobante").json()["comprobante"] == recibo["comprobante"]
+    assert c.patch(f"/api/v1/promociones/{id_promo}", json={"estado": "APROBADA"}).status_code == 422
+    assert c.patch(f"/api/v1/promociones/{id_promo}", json={"estado": "APROBADA", "comprobante_verificado": True}).status_code == 200
+    assert c.get("/api/v1/rutas-destacadas").json() == [
+        {"origen": "Quito", "destino": "Cuenca", "cooperativa_id": 1, "cooperativa": "Cooperativa A"}
+    ]
+    cuenca = next(c for c in c.get("/api/v1/ciudades").json() if c["base"] and c["nombre"] == "Cuenca")
+    imagen_url = f"/api/v1/ciudades/{cuenca['id']}/imagen"
+    assert c.put(imagen_url, json={"imagen": "data:image/png;base64,AA=="}).status_code == 422
+    assert c.put(imagen_url, json={"imagen": imagen()}).status_code == 204
+    assert c.get(imagen_url).headers["content-type"] == "image/png"
+    assert c.get("/api/v1/rutas-destacadas").json()[0]["imagen_ciudad_id"] == cuenca["id"]
+    estado["usuario"] = 4
+    assert c.put(imagen_url, json={"imagen": None}).status_code == 403
+    estado["usuario"] = 5
+    assert c.put(imagen_url, json={"imagen": None}).status_code == 204
+    assert c.get(imagen_url).status_code == 404
+    assert c.patch(f"/api/v1/promociones/{id_promo}", json={"estado": "RETIRADA", "motivo": "Fin de prueba"}).status_code == 200
+    assert c.get("/api/v1/rutas-destacadas").json() == []
+
+
+def test_publicacion_directa_muestra_imagen_y_respeta_vigencia(entorno):
+    c, _, estado = entorno
+    datos = {"ruta_id": 1, "cooperativa_id": 1, "desde": str(hoy()), "hasta": str(hoy()), "imagen": imagen()}
+    url = "/api/v1/promociones/publicar"
+    estado["usuario"] = 4
+    assert c.post(url, json=datos).status_code == 403
+    estado["usuario"] = 5
+    assert any(r["ruta_id"] == 1 for r in c.get("/api/v1/promociones/rutas").json())
+    assert c.post(url, json={**datos, "cooperativa_id": 2}).status_code == 422
+    resultado = c.post(url, json=datos)
+    assert resultado.status_code == 201
+    identificador = resultado.json()["id"]
+    assert c.get("/api/v1/rutas-destacadas").json()[0]["imagen_promocion_id"] == identificador
+    assert c.get(f"/api/v1/promociones/{identificador}/imagen").headers["content-type"] == "image/png"
+    assert c.patch(f"/api/v1/promociones/{identificador}", json={"estado": "RETIRADA", "motivo": "Fin"}).status_code == 200
+    assert c.get(f"/api/v1/promociones/{identificador}/imagen").status_code == 404
