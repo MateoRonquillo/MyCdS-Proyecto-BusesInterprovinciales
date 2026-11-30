@@ -137,14 +137,14 @@ def test_dos_reintentos_simultaneos_emiten_una_sola_venta(entorno):
             assert db.scalar(select(func.count()).select_from(modelo))==1
 
 
-def test_boleto_presenta_hora_del_tramo_y_escapa_texto(entorno):
+def test_boleto_descarga_pdf_para_una_venta_por_tramo(entorno):
     c,_,estado=entorno
     estado['usuario']=2
     r=c.post('/api/v1/ventas/presencial',json=venta(origen_orden=1,destino_orden=2,pasajero_nombre='<script>Prueba</script>')).json()
     boleto=c.get(f"/api/v1/boletos/{r['reserva_id']}/descarga")
     assert boleto.status_code==200
-    assert '11:30' in boleto.text and 'Latacunga' in boleto.text
-    assert '<script>' not in boleto.text and '&lt;script&gt;' in boleto.text
+    assert boleto.headers['content-type'] == 'application/pdf'
+    assert boleto.content.startswith(b'%PDF-')
     historial=c.get('/api/v1/reservas/historial').json()
     assert historial[0]['hora_salida']=='11:30:00'
 

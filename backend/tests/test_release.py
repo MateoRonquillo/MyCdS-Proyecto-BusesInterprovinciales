@@ -3,6 +3,7 @@ import base64
 import os
 from datetime import date, datetime, time, timedelta, timezone
 from io import BytesIO
+from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
@@ -14,9 +15,10 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.dependencies import get_current_user
 from app.api.routes import reservas as reservas_route
+from app.api.routes.boletos import entregar_boletos
 from app.db.database import Base, get_db
 from app.main import create_app
-from app.models.core_models import Abordaje, Boleto, Bus, Cooperativa, CorreoBoleto, Frecuencia, Parada, Reserva, Ruta, Usuario
+from app.models.core_models import Abordaje, Boleto, Bus, Cooperativa, Frecuencia, Parada, Reserva, Ruta, Usuario
 from app.services.operacion import hoy
 
 
@@ -145,8 +147,16 @@ def test_compra_en_lote_expiracion_y_transferencia(entorno):
     assert all(c.get(f"/api/v1/reservas/{reserva_id}").json()["estado"] == "CONFIRMADA" for reserva_id in ids)
 
 
-def test_cinco_boletos_se_revisan_juntos(entorno):
+def test_cinco_boletos_se_revisan_juntos_y_salen_en_un_correo(entorno, monkeypatch):
     c, sessions, estado = entorno
+    smtp = MagicMock()
+    monkeypatch.setenv("SMTP_ENABLED", "true")
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("SMTP_FROM", "boletos@test.ec")
+    monkeypatch.setenv("SMTP_SECURITY", "none")
+    monkeypatch.delenv("SMTP_USERNAME", raising=False)
+    monkeypatch.setattr("app.api.routes.boletos.SessionLocal", sessions)
+    monkeypatch.setattr("app.services.correo.smtplib.SMTP", lambda *args, **kwargs: smtp)
     pasajeros = [{"frecuencia_id": 1, "fecha_viaje": str(hoy()), "asiento": n} for n in range(1, 6)]
     pasajeros[-1].update(tipo_pasajero="ADULTO_MAYOR", pasajero_cedula="1710034073")
     compra = c.post("/api/v1/reservas/lote", json={"pasajeros": pasajeros})
@@ -172,11 +182,71 @@ def test_cinco_boletos_se_revisan_juntos(entorno):
     estado["usuario"] = 2
     revision = f"/api/v1/pagos/{pagos[2]['id']}/aprobar"
     assert c.post(revision).status_code == 422
+    smtp.send_message.assert_not_called()
     assert c.post(revision, json={"descuento_verificado": True}).status_code == 200
     assert c.post(f"/api/v1/pagos/{pagos[0]['id']}/aprobar").status_code == 409
+    smtp.send_message.assert_called_once()
+    correo = smtp.send_message.call_args.args[0]
+    assert correo["To"] == "cliente@test.ec"
+    adjuntos = {a.get_filename(): a for a in correo.iter_attachments()}
+    assert set(adjuntos) == {f"boleto-{r}.pdf" for r in ids}
+    for reserva_id in ids:
+        pdf = c.get(f"/api/v1/boletos/{reserva_id}/descarga")
+        adjunto = adjuntos[f"boleto-{reserva_id}.pdf"]
+        assert adjunto.get_content_type() == "application/pdf"
+        assert pdf.status_code == 200 and pdf.content == adjunto.get_payload(decode=True)
     assert all(c.get(f"/api/v1/reservas/{reserva_id}").json()["estado"] == "CONFIRMADA" for reserva_id in ids)
     with sessions() as db:
         assert len(list(db.scalars(select(Boleto).where(Boleto.reserva_id.in_(ids))))) == 5
+
+
+def test_boletos_de_pasajeros_se_envian_a_sus_correos(entorno, monkeypatch):
+    c, sessions, estado = entorno
+    smtp = MagicMock()
+    fallido = "tercero@test.ec"
+
+    def enviar(mensaje):
+        if mensaje["To"] == fallido:
+            raise OSError("Servidor de correo no disponible")
+
+    smtp.send_message.side_effect = enviar
+    monkeypatch.setenv("SMTP_ENABLED", "true")
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("SMTP_FROM", "boletos@test.ec")
+    monkeypatch.setenv("SMTP_SECURITY", "none")
+    monkeypatch.delenv("SMTP_USERNAME", raising=False)
+    monkeypatch.setattr("app.api.routes.boletos.SessionLocal", sessions)
+    monkeypatch.setattr("app.services.correo.smtplib.SMTP", lambda *args, **kwargs: smtp)
+
+    pasajeros = [
+        {"frecuencia_id": 1, "fecha_viaje": str(hoy()), "asiento": asiento, "pasajero_correo": correo}
+        for asiento, correo in enumerate((" CLIENTE@TEST.EC ", "segundo@test.ec", fallido), 1)
+    ]
+    con_correo_invalido = [{**pasajeros[0], "pasajero_correo": "uno@test.ec,dos@test.ec"}]
+    assert c.post("/api/v1/reservas/lote", json={"pasajeros": con_correo_invalido}).status_code == 422
+    compra = c.post("/api/v1/reservas/lote", json={"pasajeros": pasajeros})
+    assert compra.status_code == 201, compra.text
+    ids = [r["id"] for r in compra.json()]
+    pago = c.post("/api/v1/pagos/lote", json={"reserva_ids": ids, "monto": 60,
+        "metodo_pago": "TRANSFERENCIA", "referencia": "DEMO-CORREOS", "comprobante": imagen()})
+    assert pago.status_code == 201
+    estado["usuario"] = 2
+    assert c.post(f"/api/v1/pagos/{pago.json()[0]['id']}/aprobar").status_code == 200
+
+    correos = [llamada.args[0] for llamada in smtp.send_message.call_args_list]
+    recibidos = {str(m["To"]): [a.get_filename() for a in m.iter_attachments()] for m in correos}
+    assert recibidos == {"cliente@test.ec": [f"boleto-{r}.pdf" for r in ids],
+                         "segundo@test.ec": [f"boleto-{ids[1]}.pdf"], fallido: [f"boleto-{ids[2]}.pdf"]}
+    assert len(correos) == 3
+
+    smtp.send_message.reset_mock(side_effect=True)
+    with sessions() as db:
+        entregar_boletos(db, ids)
+        entregar_boletos(db, ids)
+    smtp.send_message.assert_called_once()
+    reenvio = smtp.send_message.call_args.args[0]
+    assert str(reenvio["To"]) == fallido
+    assert [a.get_filename() for a in reenvio.iter_attachments()] == [f"boleto-{ids[2]}.pdf"]
 
 
 def test_tramos_no_superpuestos_y_cancelacion(entorno):
@@ -225,8 +295,16 @@ def test_busqueda_tarifa_y_filtros_reales(entorno):
     assert reservar(c, origen_orden=2, destino_orden=1).status_code == 422
 
 
-def test_pago_revision_boleto_y_abordaje_unico(entorno):
+def test_pago_revision_boleto_y_abordaje_unico(entorno, monkeypatch):
     c, sessions, estado = entorno
+    smtp = MagicMock()
+    monkeypatch.setenv("SMTP_ENABLED", "true")
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("SMTP_FROM", "boletos@test.ec")
+    monkeypatch.setenv("SMTP_SECURITY", "none")
+    monkeypatch.delenv("SMTP_USERNAME", raising=False)
+    monkeypatch.setattr("app.api.routes.boletos.SessionLocal", sessions)
+    monkeypatch.setattr("app.services.correo.smtplib.SMTP", lambda *args, **kwargs: smtp)
     r = reservar(c).json()
     body = dict(reserva_id=r['id'], metodo_pago='TRANSFERENCIA', monto=20, referencia='REF-1', comprobante=imagen())
     pago = c.post('/api/v1/pagos', json=body)
@@ -234,20 +312,28 @@ def test_pago_revision_boleto_y_abordaje_unico(entorno):
     assert c.post('/api/v1/pagos', json=body).status_code == 409
     assert c.get(f"/api/v1/boletos/{r['id']}/qr").status_code == 409
     assert c.post(f"/api/v1/pagos/{pago.json()['id']}/aprobar").status_code == 403
-    with sessions() as db:
-        assert db.get(CorreoBoleto, r['id']) is None
     estado['usuario'] = 2
     assert c.get(f"/api/v1/pagos/{pago.json()['id']}/comprobante").json()['comprobante'] == imagen()
     assert c.post(f"/api/v1/pagos/{pago.json()['id']}/aprobar").status_code == 200
     assert c.post(f"/api/v1/pagos/{pago.json()['id']}/aprobar").status_code == 409
     estado['usuario'] = 1
     assert c.get(f"/api/v1/boletos/{r['id']}/qr").headers['content-type'] == 'image/png'
-    html = c.get(f"/api/v1/boletos/{r['id']}/descarga")
-    assert html.status_code == 200 and 'Quito' in html.text and 'Cuenca' in html.text
+    pdf = c.get(f"/api/v1/boletos/{r['id']}/descarga")
+    nombre = f"boleto-{r['id']}.pdf"
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF-")
+    assert pdf.headers["content-type"] == "application/pdf"
+    assert pdf.headers["content-disposition"] == f'attachment; filename="{nombre}"'
+    assert pdf.headers["cache-control"] == "no-store"
+    smtp.send_message.assert_called_once()
+    correo = smtp.send_message.call_args.args[0]
+    assert correo["To"] == "cliente@test.ec"
+    adjunto, = correo.iter_attachments()
+    assert adjunto.get_content_type() == "application/pdf"
+    assert adjunto.get_filename() == nombre
+    assert adjunto.get_payload(decode=True) == pdf.content
+    assert c.post(f"/api/v1/boletos/{r['id']}/correo").status_code == 404
     with sessions() as db:
         codigo = db.scalar(select(Boleto.codigo).where(Boleto.reserva_id == r['id']))
-        correo = db.get(CorreoBoleto, r['id'])
-        assert (correo.destinatario, correo.estado) == ('cliente@test.ec', 'PENDIENTE')
     assert c.post('/api/v1/boletos/abordar', json={'codigo':codigo}).status_code == 403
     estado['usuario'] = 3
     assert c.post('/api/v1/boletos/abordar', json={'codigo':codigo}).status_code == 201
