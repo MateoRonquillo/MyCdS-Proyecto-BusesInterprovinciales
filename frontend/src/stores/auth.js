@@ -32,6 +32,10 @@ export const useAuthStore = defineStore('auth', {
   },
 
   actions: {
+    actualizarUsuario(usuario) {
+      this.usuario = usuario
+      localStorage.setItem('usuario', JSON.stringify(usuario))
+    },
     async login(correo, password) {
       const { access_token, usuario } = await iniciarSesion(correo, password)
       this.token = access_token

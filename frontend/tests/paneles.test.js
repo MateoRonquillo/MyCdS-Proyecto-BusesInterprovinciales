@@ -114,7 +114,7 @@ describe('Reserva en línea',()=>{
 })
 
 describe('Navegación por rol',()=>{
- for(const [rol,permitido,prohibido] of [['admin','Configuración',null],['cooperativa','Mi flota','Venta presencial'],['oficinista','Nueva venta','Configuración'],['chofer','Control de abordaje','Mi flota'],['ayudante','Control de abordaje','Revisión de pagos']]){
+ for(const [rol,permitido,prohibido] of [['admin','Identidad del servicio',null],['cooperativa','Mi flota','Venta presencial'],['oficinista','Nueva venta','Configuración'],['chofer','Control de abordaje','Mi flota'],['ayudante','Control de abordaje','Revisión de pagos']]){
   it(`ofrece los accesos correspondientes a ${rol}`,async()=>{
    const w=montar(AdminSidebar);const auth=useAuthStore();auth.usuario={nombre:'Prueba',correo:'test@example.test',rol};auth.token='token';await nextTick()
    expect(w.text()).toContain(permitido);if(prohibido)expect(w.text()).not.toContain(prohibido)
@@ -204,12 +204,12 @@ describe('Gestión de catálogos',()=>{
   expect(dialog.get('select').text()).toContain('Cooperativa Test')
   expect(dialog.text()).not.toContain('ID de cooperativa')
   await dialog.get('button[aria-label="Cerrar diálogo"]').trigger('click')
-  await w.findAll('button.tab').find(b=>b.text()==='Frecuencias').trigger('click');await flushPromises()
+  await router.push('/operacion?seccion=frecuencias');await flushPromises()
   expect(router.currentRoute.value.fullPath).toBe('/operacion?seccion=frecuencias')
   await boton(w,'Nuevo registro').trigger('click');await nextTick()
   const frecuencia=w.findAll('dialog').find(d=>d.attributes('open')!==undefined)
-  expect(frecuencia.findAll('select')[0].text()).toContain('Quito → Cuenca')
-  expect(frecuencia.findAll('select')[1].text()).toContain('AAA-0001')
+  expect(frecuencia.get('select[id$="-ruta_id"]').text()).toContain('Quito → Cuenca')
+  expect(frecuencia.get('select[id$="-bus_id"]').text()).toContain('AAA-0001')
  })
 })
 

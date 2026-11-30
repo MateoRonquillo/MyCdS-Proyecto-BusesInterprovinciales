@@ -13,6 +13,59 @@ from app.services.auth import authenticate_user
 from app.services.operacion import cedula_valida
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
+
+
+class SolicitudRecuperacion(BaseModel):
+    correo: str = Field(max_length=100, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+
+class RestablecerContrasena(BaseModel):
+    token: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+    nueva: str = Field(min_length=12, max_length=128)
+
+
+def enviar_recuperacion(destino, enlace):
+    try:
+        enviar_correo(destino, "Restablece tu contraseña",
+                      f"Abre este enlace en los próximos 15 minutos para cambiar tu contraseña:\n\n{enlace}\n\n"
+                      "Si no solicitaste el cambio, puedes ignorar este correo.")
+    except Exception:
+        logger.warning("No se pudo entregar un correo de recuperación.")
+
+
+@router.post("/recuperar", status_code=202)
+def recuperar_contrasena(payload: SolicitudRecuperacion, tareas: BackgroundTasks, db: Session = Depends(get_db)):
+    base = (os.getenv("PUBLIC_WEB_URL") or "http://localhost:8080").rstrip("/")
+    url = urlsplit(base)
+    if not correo_configurado() or url.scheme not in ("http", "https") or not url.hostname or url.query or url.fragment:
+        raise HTTPException(503, "El servicio de recuperación por correo no está disponible en este momento.")
+    usuario = db.scalar(select(Usuario).where(Usuario.correo == payload.correo.lower(),
+                                              Usuario.activo.is_(True)).with_for_update())
+    ahora = ahora_utc()
+    if usuario and (not usuario.recuperacion_vence or usuario.recuperacion_vence <= ahora + timedelta(minutes=13)):
+        token = secrets.token_urlsafe(32)
+        correo = usuario.correo
+        usuario.recuperacion_hash = hashlib.sha256(token.encode()).hexdigest()
+        usuario.recuperacion_vence = ahora + timedelta(minutes=15)
+        db.commit()
+        tareas.add_task(enviar_recuperacion, correo, f"{base}/restablecer-contrasena#{token}")
+    return {"mensaje": "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña."}
+
+
+@router.post("/restablecer", status_code=204)
+def restablecer_contrasena(payload: RestablecerContrasena, db: Session = Depends(get_db)):
+    if not payload.nueva.strip():
+        raise HTTPException(422, "Ingresa una contraseña nueva válida.")
+    huella = hashlib.sha256(payload.token.encode()).hexdigest()
+    usuario = db.scalar(select(Usuario).where(Usuario.recuperacion_hash == huella, Usuario.activo.is_(True),
+                                              Usuario.recuperacion_vence > ahora_utc()).with_for_update())
+    if not usuario:
+        raise HTTPException(400, "El enlace venció o ya se utilizó. Solicita uno nuevo.")
+    usuario.password_hash = password_hash.hash(payload.nueva)
+    usuario.recuperacion_hash = usuario.recuperacion_vence = None
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.post("/login", response_model=LoginResponse, summary="Iniciar sesión")
@@ -67,13 +120,12 @@ def consultar_pasajero(
     return datos
 
 from pwdlib import PasswordHash
-from sqlalchemy.exc import IntegrityError
 from app.schemas.auth import RegistroRequest
 
 
 @router.post("/registro", response_model=UserResponse, status_code=201)
 def registro(payload: RegistroRequest, db: Session = Depends(get_db)):
-    # La API pública siempre crea clientes. Los otros roles se provisionan por CLI.
+    # La API pública siempre crea clientes.
     usuario = Usuario(nombre=payload.nombre.strip(), correo=payload.correo.strip().lower(), cedula=payload.cedula,
         rol="cliente", password_hash=PasswordHash.recommended().hash(payload.password))
     db.add(usuario)

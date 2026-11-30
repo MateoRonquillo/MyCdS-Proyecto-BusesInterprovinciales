@@ -26,6 +26,8 @@ const routes = [
       },
       { path: 'compras', name: 'compras', component: () => import('../views/cliente/ComprasView.vue'), meta: { requiresAuth: true, role: 'CLIENTE' } },
       { path: 'registro', component: () => import('../views/cliente/RegistroView.vue') },
+      { path:'recuperar-contrasena', name:'recuperar-contrasena', component:() => import('../views/cliente/RecuperacionView.vue') },
+      { path:'restablecer-contrasena', name:'restablecer-contrasena', component:() => import('../views/cliente/RecuperacionView.vue') },
       {
         path: 'reservar',
         name: 'reservar',
@@ -36,6 +38,8 @@ const routes = [
     ],
   },
   ...adminRoutes,
+  { path: '/configuracion/cuenta/:seccion(legal|contacto|seguridad)?', name:'configuracion-cuenta', component: () => import('../views/panel/CuentaView.vue'), meta: { requiresAuth: true } },
+  { path: '/configuracion/cooperativa', component: () => import('../views/admin/OperacionView.vue'), props:{catalogo:'mi-cooperativa'}, meta: { requiresAuth:true, role:'COOPERATIVA', soloCooperativa:true } },
   { path: '/cooperativa', component: () => import('../views/panel/ResumenView.vue'), meta: { requiresAuth: true, role: 'COOPERATIVA' } },
   { path: '/operacion', component: () => import('../views/admin/OperacionView.vue'), meta: { requiresAuth: true, role: 'COOPERATIVA' } },
   { path: '/abordaje/ventas', component: () => import('../views/oficinista/VentaPresencialView.vue'), props: { porAsignacion: true }, meta: { requiresAuth: true, ventaAsignada: true } },
@@ -60,7 +64,7 @@ router.beforeEach((to) => {
     const permitido =
       !to.meta.role ||
       auth.rolFront === to.meta.role ||
-      auth.rolFront === 'ADMINISTRADOR'
+      (auth.rolFront === 'ADMINISTRADOR' && !to.meta.soloCooperativa)
     if (!permitido || (to.meta.ventaAsignada && !['chofer', 'ayudante'].includes(auth.usuario?.rol))) return auth.rutaInicio
     if (to.path === '/operacion') {
       const destino = destinoCatalogo(auth.rolFront, to.query.seccion)

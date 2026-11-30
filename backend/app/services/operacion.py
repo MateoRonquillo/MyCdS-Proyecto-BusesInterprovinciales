@@ -6,7 +6,16 @@ from fastapi import HTTPException
 from sqlalchemy import and_, delete, select
 from sqlalchemy.orm import Session
 
-from app.models.core_models import Bus, Cooperativa, Frecuencia, Jornada, Notificacion, OcupacionAsiento, Parada, Reserva, Ruta
+from app.models.core_models import Bus, Cooperativa, Frecuencia, GrupoBus, Jornada, Notificacion, OcupacionAsiento, Parada, Reserva, Ruta
+
+
+def rutas_de_cooperativa(cooperativa_id):
+    if cooperativa_id is None:
+        return False
+    legado = (select(Frecuencia.id).join(Bus, Bus.id == Frecuencia.bus_id)
+              .where(Frecuencia.ruta_id == Ruta.id, Bus.cooperativa_id == cooperativa_id)
+              .correlate(Ruta).exists())
+    return or_(Ruta.cooperativa_id == cooperativa_id, and_(Ruta.cooperativa_id.is_(None), legado))
 
 
 def hoy():
@@ -60,9 +69,14 @@ def bus_disponible(db, frecuencia, fecha, bloquear=False):
     coop = db.get(Cooperativa, bus.cooperativa_id) if bus else None
     if not bus or not bus.activo or not coop or not coop.activo:
         raise HTTPException(409, "El bus de esta frecuencia no está disponible")
-    jornada = db.scalar(select(Jornada).where(Jornada.bus_id == bus.id, Jornada.fecha == fecha))
-    if jornada and jornada.frecuencia_id != frecuencia.id:
+    if frecuencia.grupo_id and bus.grupo_id != frecuencia.grupo_id:
+        raise HTTPException(409, "El bus programado ya no pertenece al grupo de la frecuencia")
+    jornadas = list(db.scalars(select(Jornada).where(Jornada.bus_id == bus.id, Jornada.fecha == fecha)))
+    if any(j.frecuencia_id is None for j in jornadas) or (jornadas and not any(j.frecuencia_id == frecuencia.id for j in jornadas)):
         raise HTTPException(409, "El bus está en parada o asignado a otra frecuencia ese día")
+    if automatica and bloquear:
+        db.add(Jornada(fecha=fecha, bus_id=bus.id, frecuencia_id=frecuencia.id))
+        db.flush()
     return bus
 
 
