@@ -79,6 +79,71 @@ def imagen():
     return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
 
 
+def test_chofer_vende_lote_durante_su_salida(entorno, monkeypatch):
+    c, sessions, estado = entorno
+    monkeypatch.setattr("app.api.routes.paneles.hora_operativa", lambda: datetime.combine(hoy(), time(12)))
+    with sessions() as db:
+        db.get(Bus, 1).chofer_id = 3
+        db.commit()
+    estado["usuario"] = 3
+    url = "/api/v1/ventas/en-ruta"
+    assert c.get(url).json()[0]["origen_actual"] == 1
+    datos = {"frecuencia_id": 1, "fecha_viaje": str(hoy()), "origen_orden": 1, "destino_orden": 2,
+             "clave_operacion": "venta-en-ruta-prueba-001", "pasajeros": [
+                 {"pasajero_nombre": "Pasajera uno", "pasajero_cedula": "1710034065"},
+                 {"pasajero_nombre": "Pasajera dos", "pasajero_cedula": "1710034073"}]}
+    assert c.post(url, json={**datos, "origen_orden": 0}).status_code == 422
+    venta = c.post(url, json=datos)
+    assert venta.status_code == 201
+    assert venta.json()["total"] == 30
+    assert len({b["asiento"] for b in venta.json()["boletos"]}) == 2
+    assert c.post(url, json=datos).json() == venta.json()
+    reservas = {b["reserva_id"] for b in venta.json()["boletos"]}
+    manifiesto = c.get("/api/v1/panel/manifiesto?frecuencia_id=1").json()
+    assert {r["reserva_id"] for r in manifiesto if r["abordado_en"]} == reservas
+    with sessions() as db:
+        abordajes = db.execute(select(Abordaje.registrado_por_id, Boleto.codigo).join(Boleto)
+            .where(Boleto.reserva_id.in_(reservas))).all()
+    assert [usuario for usuario, _ in abordajes] == [3, 3]
+    assert c.post("/api/v1/boletos/abordar", json={"codigo": abordajes[0].codigo}).status_code == 409
+    pasajeros_invalidos = [datos["pasajeros"][0], {**datos["pasajeros"][1], "pasajero_cedula": "0000000000"}]
+    lote_invalido = c.post(url, json={**datos, "clave_operacion": "venta-en-ruta-prueba-003",
+        "pasajeros": pasajeros_invalidos})
+    assert lote_invalido.status_code == 422
+    assert c.get("/api/v1/panel/manifiesto?frecuencia_id=1").json() == manifiesto
+    completa = c.post(url, json={**datos,"clave_operacion": "venta-en-ruta-prueba-002","tarifa_completa": True})
+    assert completa.json()["total"] == 40
+    estado["usuario"] = 2
+    assert c.post(url, json=datos).status_code == 403
+
+
+def test_chofer_vende_para_sus_salidas_del_dia(entorno, monkeypatch):
+    c, sessions, estado = entorno
+    inicio = hoy()
+    ahora = datetime.combine(inicio, time(8))
+    monkeypatch.setattr("app.api.routes.paneles.hora_operativa", lambda: ahora)
+    with sessions() as db:
+        db.get(Bus, 1).chofer_id = 3
+        db.add(Frecuencia(id=2, ruta_id=1, bus_id=2, hora_salida=time(8), precio=20))
+        db.commit()
+    estado["usuario"] = 3
+    url = "/api/v1/ventas/en-ruta"
+    salidas = c.get(url).json()
+    assert [(s["frecuencia_id"], s["fecha_viaje"], s["estado"], s["origen_actual"]) for s in salidas] == [
+        (1, str(inicio), "PROGRAMADA", 0),
+    ]
+    datos = {"frecuencia_id": 1, "fecha_viaje": str(inicio), "origen_orden": 0, "destino_orden": 2,
+        "clave_operacion": "venta-del-dia-prueba-001", "pasajeros": [
+            {"pasajero_nombre": "Pasajera de prueba", "pasajero_cedula": "1710034065"}]}
+    for dias in (-1, 1):
+        assert c.post(url, json={**datos, "fecha_viaje": str(inicio + timedelta(days=dias))}).status_code == 409
+    assert c.post(url, json={**datos, "frecuencia_id": 2}).status_code == 403
+    assert c.post(url, json=datos).status_code == 201
+    ahora = datetime.combine(inicio, time(20))
+    assert c.get(url).json()[0]["estado"] == "FINALIZADA"
+    assert c.post(url, json={**datos, "clave_operacion": "venta-del-dia-prueba-002"}).status_code == 201
+
+
 def test_consulta_pasajero_por_cedula_para_cliente_y_ventanilla(entorno):
     c, sessions, estado = entorno
     with sessions() as db:
