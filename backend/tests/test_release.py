@@ -1,7 +1,7 @@
 """Regresiones de los flujos de la release; MySQL opcional con TEST_DATABASE_URL."""
 import base64
 import os
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from io import BytesIO
 from uuid import uuid4
 
@@ -75,6 +75,108 @@ def imagen():
     out = BytesIO()
     Image.new("RGB", (10, 10), "white").save(out, "PNG")
     return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
+
+
+def test_consulta_pasajero_por_cedula_para_cliente_y_ventanilla(entorno):
+    c, sessions, estado = entorno
+    with sessions() as db:
+        db.add(Usuario(nombre="Pasajera Registrada", correo="pasajera@test.ec", cedula="1710034073", rol="cliente"))
+        db.add(Usuario(nombre="Pasajero Inactivo", correo="inactivo@test.ec", cedula="1700000001", rol="cliente", activo=False))
+        db.add(Usuario(nombre="Pasajero Registrado", correo="otro-pasajero@test.ec", cedula="3000000004", rol="cliente"))
+        db.commit()
+    url = "/api/v1/auth/pasajero-registrado"
+    datos = {"cedula": "1710034073"}
+    for usuario in (1, 2, 5):
+        estado["usuario"] = usuario
+        encontrado = c.post(url, json=datos)
+        assert encontrado.status_code == 200
+        esperado = {"nombre": "Pasajera Registrada"}
+        if usuario == 1:
+            esperado["correo"] = "pasajera@test.ec"
+        assert encontrado.json() == esperado
+        assert encontrado.headers["cache-control"] == "no-store"
+    assert c.post(url, json={"cedula": "1700000001"}).status_code == 404
+    assert c.post(url, json={"cedula": "123"}).status_code == 422
+    estado["usuario"] = 1
+    assert c.post(url, json={"cedula": " 3000000004 "}).json()["correo"] == "otro-pasajero@test.ec"
+    estado["usuario"] = 3
+    assert c.post(url, json=datos).status_code == 403
+
+
+def test_compra_en_lote_expiracion_y_transferencia(entorno):
+    c, sessions, estado = entorno
+    url = "/api/v1/reservas/lote"
+    pasajero = {"frecuencia_id": 1, "fecha_viaje": str(hoy())}
+    lote = {"pasajeros": [{**pasajero, "asiento": n} for n in (1, 2)]}
+    antes = datetime.now(timezone.utc)
+    compra = c.post(url, json=lote)
+    assert compra.status_code == 201
+    primera, segunda = compra.json()
+    vence = datetime.fromisoformat(primera["vence_en"])
+    assert timedelta(minutes=4, seconds=58) <= vence - antes <= timedelta(minutes=5, seconds=2)
+    assert primera["vence_en"] == segunda["vence_en"]
+    # El primer asiento libre del segundo lote no se guarda si el siguiente ya está ocupado.
+    assert c.post(url, json={"pasajeros": [{**pasajero, "asiento": n} for n in (3, 2)]}).status_code == 409
+    assert len(c.get("/api/v1/reservas").json()) == 2
+
+    ids = [primera["id"], segunda["id"]]
+    pago = dict(reserva_ids=ids, metodo_pago="TRANSFERENCIA", monto=40, referencia="PRUEBA-LOTE", comprobante=imagen())
+    assert c.post("/api/v1/pagos/lote", json={**pago, "monto": 20}).status_code == 422
+    envio = c.post("/api/v1/pagos/lote", json=pago)
+    assert envio.status_code == 201
+    assert [p["monto_lote"] for p in envio.json()] == [40, 40]
+    vencida = c.post("/api/v1/reservas", json={**pasajero, "asiento": 4})
+    assert vencida.status_code == 201
+    id_vencida = vencida.json()["id"]
+    with sessions() as db:
+        for reserva_id in [*ids, id_vencida]:
+            db.get(Reserva, reserva_id).vence_en = (antes - timedelta(seconds=1)).replace(tzinfo=None)
+        db.commit()
+
+    disponibilidad = c.get(f"/api/v1/reservas/disponibilidad/1?fecha={hoy()}").json()
+    assert disponibilidad["asientos_ocupados"] == [1, 2]
+    assert c.post("/api/v1/pagos", json={
+        "reserva_id": id_vencida, "metodo_pago": "TRANSFERENCIA", "monto": 20,
+        "referencia": "FUERA-DE-PLAZO", "comprobante": imagen(),
+    }).status_code == 409
+    assert c.post("/api/v1/reservas", json={**pasajero, "asiento": 4}).status_code == 201
+    estado["usuario"] = 5
+    assert c.post(f"/api/v1/pagos/{envio.json()[0]['id']}/aprobar").status_code == 200
+    assert all(c.get(f"/api/v1/reservas/{reserva_id}").json()["estado"] == "CONFIRMADA" for reserva_id in ids)
+
+
+def test_cinco_boletos_se_revisan_juntos(entorno):
+    c, sessions, estado = entorno
+    pasajeros = [{"frecuencia_id": 1, "fecha_viaje": str(hoy()), "asiento": n} for n in range(1, 6)]
+    pasajeros[-1].update(tipo_pasajero="ADULTO_MAYOR", pasajero_cedula="1710034073")
+    compra = c.post("/api/v1/reservas/lote", json={"pasajeros": pasajeros})
+    assert compra.status_code == 201
+    reservas = compra.json()
+    compra_id = reservas[0]["compra_id"]
+    assert compra_id and {r["compra_id"] for r in reservas} == {compra_id}
+    ids = [r["id"] for r in reservas]
+    datos = dict(metodo_pago="TRANSFERENCIA", referencia="DEMO-CINCO", comprobante=imagen())
+    assert c.post("/api/v1/pagos", json={**datos, "reserva_id": ids[0], "monto": 20}).status_code == 422
+    datos.update(reserva_ids=ids, monto=90)
+    envio = c.post("/api/v1/pagos/lote", json=datos)
+    assert envio.status_code == 201
+    pagos = envio.json()
+    assert pagos[0]["lote_id"] and len({p["lote_id"] for p in pagos}) == 1
+    assert c.delete(f"/api/v1/reservas/{ids[0]}").status_code == 409
+    estado["usuario"] = 2
+    assert c.post(f"/api/v1/pagos/{pagos[1]['id']}/rechazar", json={"motivo": "Comprobante ilegible"}).status_code == 200
+    assert {c.get(f"/api/v1/pagos/{p['id']}").json()["estado"] for p in pagos} == {"RECHAZADO"}
+    estado["usuario"] = 1
+    assert {c.get(f"/api/v1/reservas/{reserva_id}").json()["estado"] for reserva_id in ids} == {"PENDIENTE"}
+    pagos = c.post("/api/v1/pagos/lote", json=datos).json()
+    estado["usuario"] = 2
+    revision = f"/api/v1/pagos/{pagos[2]['id']}/aprobar"
+    assert c.post(revision).status_code == 422
+    assert c.post(revision, json={"descuento_verificado": True}).status_code == 200
+    assert c.post(f"/api/v1/pagos/{pagos[0]['id']}/aprobar").status_code == 409
+    assert all(c.get(f"/api/v1/reservas/{reserva_id}").json()["estado"] == "CONFIRMADA" for reserva_id in ids)
+    with sessions() as db:
+        assert len(list(db.scalars(select(Boleto).where(Boleto.reserva_id.in_(ids))))) == 5
 
 
 def test_tramos_no_superpuestos_y_cancelacion(entorno):
