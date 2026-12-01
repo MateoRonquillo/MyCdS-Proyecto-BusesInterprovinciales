@@ -137,14 +137,14 @@ def test_dos_reintentos_simultaneos_emiten_una_sola_venta(entorno):
             assert db.scalar(select(func.count()).select_from(modelo))==1
 
 
-def test_boleto_presenta_hora_del_tramo_y_escapa_texto(entorno):
+def test_boleto_descarga_pdf_para_una_venta_por_tramo(entorno):
     c,_,estado=entorno
     estado['usuario']=2
     r=c.post('/api/v1/ventas/presencial',json=venta(origen_orden=1,destino_orden=2,pasajero_nombre='<script>Prueba</script>')).json()
     boleto=c.get(f"/api/v1/boletos/{r['reserva_id']}/descarga")
     assert boleto.status_code==200
-    assert '11:30' in boleto.text and 'Latacunga' in boleto.text
-    assert '<script>' not in boleto.text and '&lt;script&gt;' in boleto.text
+    assert boleto.headers['content-type'] == 'application/pdf'
+    assert boleto.content.startswith(b'%PDF-')
     historial=c.get('/api/v1/reservas/historial').json()
     assert historial[0]['hora_salida']=='11:30:00'
 
@@ -197,11 +197,25 @@ def test_correo_ventanilla_reintenta_y_adjunta_el_mismo_qr(entorno, monkeypatch)
     assert next(mensajes[1].iter_attachments()).get_payload(decode=True) == qr
 
 
-def test_chofer_emite_y_registra_ingreso_en_salida_asignada(entorno):
-    c, _, estado = entorno
+def test_chofer_emite_y_registra_ingreso_en_bus_asignado(entorno, monkeypatch):
+    from datetime import datetime, time
+    from app.models.core_models import Bus
+
+    c, sessions, estado = entorno
+    monkeypatch.setattr('app.api.routes.paneles.hora_operativa',
+                        lambda: datetime.combine(hoy(), time(8)))
+    datos = {'frecuencia_id': 1, 'fecha_viaje': str(hoy()), 'origen_orden': 0,
+             'destino_orden': 2, 'clave_operacion': 'venta-en-ruta-panel-0001',
+             'pasajeros': [{'pasajero_nombre': 'Pasajero en ruta',
+                            'pasajero_cedula': '1710034065'}]}
+    ruta = '/api/v1/ventas/en-ruta'
+    with sessions() as db:
+        db.get(Bus, 1).chofer_id = None
+        db.commit()
     estado['usuario'] = 3
     salida = '/api/v1/ventas/presencial'
     assert c.post(salida, json=venta()).status_code == 403
+    assert c.post(ruta, json=datos).status_code == 403
 
     estado['usuario'] = 4
     jornada = c.post('/api/v1/jornadas', json={
@@ -214,18 +228,25 @@ def test_chofer_emite_y_registra_ingreso_en_salida_asignada(entorno):
 
     estado['usuario'] = 3
     assert c.get('/api/v1/panel/mis-salidas', params={'fecha': str(hoy())}).json() == [1]
-    assert c.post(salida, json=venta(fecha_viaje=str(hoy() + timedelta(days=1)))).status_code == 403
-    respuesta = c.post(salida, json=venta())
-    assert respuesta.status_code == 201
-    reserva = respuesta.json()['reserva_id']
-    ingreso = f'/api/v1/boletos/{reserva}/abordar'
-    assert c.post(ingreso).status_code == 201
-    assert c.post(ingreso).status_code == 409
-    assert c.get('/api/v1/panel/manifiesto').json()[0]['abordado_en']
+    assert c.post(salida, json=venta()).status_code == 403
+    # La venta en ruta de BUS-16 consulta la asignacion del bus.
+    with sessions() as db:
+        db.get(Bus, 1).chofer_id = 3
+        db.commit()
+    assert c.post(ruta, json={**datos, 'fecha_viaje': str(hoy() + timedelta(days=1))}).status_code == 409
+    respuesta = c.post(ruta, json=datos)
+    assert respuesta.status_code == 201, respuesta.text
+    reserva = respuesta.json()['boletos'][0]['reserva_id']
+    assert c.post(ruta, json=datos).json() == respuesta.json()
+    with sessions() as db:
+        codigo = db.scalar(select(Boleto.codigo).where(Boleto.reserva_id == reserva))
+    assert c.post('/api/v1/boletos/abordar', json={'codigo': codigo}).status_code == 409
+    manifiesto = c.get('/api/v1/panel/manifiesto').json()
+    assert any(r['reserva_id'] == reserva and r['abordado_en'] for r in manifiesto)
 
 
 
-def test_ayudante_emite_solo_para_su_salida(entorno):
+def test_ayudante_consulta_su_salida_pero_no_emite_boletos(entorno):
     c, sessions, estado = entorno
     with sessions() as db:
         db.add(Usuario(id=6, nombre='Ayudante', correo='ayudante@test.ec',
@@ -249,4 +270,11 @@ def test_ayudante_emite_solo_para_su_salida(entorno):
     estado['usuario'] = 6
     assert c.get('/api/v1/panel/mis-salidas', params={'fecha': str(hoy())}).json() == [1]
     assert c.post(ventas, json=venta(fecha_viaje=str(hoy() + timedelta(days=1)))).status_code == 403
-    assert c.post(ventas, json=venta()).status_code == 201
+    assert c.post(ventas, json=venta()).status_code == 403
+    ruta = '/api/v1/ventas/en-ruta'
+    datos = {'frecuencia_id': 1, 'fecha_viaje': str(hoy()), 'origen_orden': 0,
+             'destino_orden': 2, 'clave_operacion': 'venta-en-ruta-panel-0002',
+             'pasajeros': [{'pasajero_nombre': 'Pasajero en ruta',
+                            'pasajero_cedula': '1710034065'}]}
+    assert c.get(ruta).status_code == 403
+    assert c.post(ruta, json=datos).status_code == 403

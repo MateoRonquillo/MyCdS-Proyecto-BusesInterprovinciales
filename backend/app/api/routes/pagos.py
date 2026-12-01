@@ -3,14 +3,14 @@ from decimal import Decimal, ROUND_HALF_UP
 import secrets
 from uuid import uuid4
 
-from fastapi import Body, APIRouter, Depends, HTTPException, Query, status
+from fastapi import BackgroundTasks, Body, APIRouter, Depends, HTTPException, Query, status
+from app.api.routes.boletos import enviar_boletos_emitidos
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, require_roles
 from app.core.roles import Role, normalize_role
 from app.db.database import get_db
-from app.services.correo_boletos import encolar_boleto
 from app.models.core_models import Boleto, Pago, PagoEstadoHistorial, Reserva, Usuario
 from app.services.operacion import ahora_utc, hoy, notificar, vencer_reserva
 from app.schemas.pagos import (
@@ -233,6 +233,7 @@ def get_payment_status_history(
 )
 def approve_payment(
     payment_id: int,
+    tareas: BackgroundTasks,
     payload: AprobacionPagoRequest = Body(default=AprobacionPagoRequest()),
     db: Session = Depends(get_db),
     reviewer: Usuario = Depends(require_roles(*STAFF_ROLES)),
@@ -250,13 +251,12 @@ def approve_payment(
         reserva.estado = "CONFIRMADA"
         if db.scalar(select(Boleto.id).where(Boleto.reserva_id == reserva.id)) is None:
             db.add(Boleto(reserva_id=reserva.id, codigo=secrets.token_urlsafe(32)))
-        propietario = db.get(Usuario, reserva.usuario_id)
-        encolar_boleto(db, reserva.id, propietario.correo if propietario else None)
         _record_status_change(db, pago, EstadoPago.PENDIENTE.value, reviewer)
     ids = [r.id for _, r in revision]
     aviso = "Tu boleto está disponible" if len(ids) == 1 else f"Tus {len(ids)} boletos están disponibles"
     notificar(db, revision[0][1].usuario_id, f"Pago aprobado. {aviso} en Mis compras.")
     db.commit()
+    tareas.add_task(enviar_boletos_emitidos, ids)
     db.refresh(payment)
     return payment
 

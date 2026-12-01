@@ -144,9 +144,9 @@ de aprobar. No existe consulta automática al Registro Civil o a la ANT.
 - [Guion de defensa](docs/informe/defensa.md).
 - [Contribución y Gitflow](CONTRIBUTING.md).
 
-La publicación de `1.0.0` requiere validar el dominio HTTPS, datos operativos,
-resoluciones, tarifas y evidencia de aceptación del equipo. No se ha desplegado
-esta candidata en producción ni registrado decisiones en Jira/GitHub.
+La publicación de `1.2.0` requiere validar el dominio HTTPS, datos operativos,
+resoluciones, tarifas y evidencia de aceptación del equipo. Esta preparación no
+acredita despliegue productivo ni decisiones de aprobación en Jira/GitHub.
 
 ## Licencia y cita
 

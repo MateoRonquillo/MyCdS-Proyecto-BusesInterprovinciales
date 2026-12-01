@@ -3,8 +3,9 @@ import hashlib
 import json
 import secrets
 from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Response, Query
-from pydantic import Field, ConfigDict, field_validator
+from pydantic import Field, ConfigDict, field_validator, BaseModel
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,8 +26,12 @@ INTERNOS = (Role.ADMINISTRADOR, Role.USUARIO_COOPERATIVA, Role.OFICINISTA, Role.
 
 def buses_visibles(db, user):
     query = select(Bus)
-    if normalize_role(user.rol) in {'cooperativa', 'chofer', 'ayudante'}:
+    rol = normalize_role(user.rol)
+    if rol in {'cooperativa', 'chofer', 'ayudante'}:
         query = query.where(Bus.cooperativa_id == (user.cooperativa_id or -1))
+    if rol in {'chofer', 'ayudante'}:
+        asignado = Bus.chofer_id if rol == 'chofer' else Bus.ayudante_id
+        query = query.where((asignado == user.id) | asignado.is_(None))
     return list(db.scalars(query))
 
 
@@ -108,7 +113,8 @@ def manifiesto(fecha: date | None = None, frecuencia_id: int | None = Query(None
     fecha = fecha or hoy()
     ids = [b.id for b in buses_visibles(db, user)]
     query = (select(Reserva, Frecuencia, Bus, Ruta, Abordaje.creado_en)
-        .join(Frecuencia, Frecuencia.id == Reserva.frecuencia_id).join(Bus, Bus.id == Frecuencia.bus_id)
+        .join(Frecuencia, Frecuencia.id == Reserva.frecuencia_id)
+        .join(Bus, Bus.id == func.coalesce(Reserva.bus_asignado_id, Frecuencia.bus_id))
         .join(Ruta, Ruta.id == Frecuencia.ruta_id).join(Boleto, Boleto.reserva_id == Reserva.id)
         .outerjoin(Abordaje, Abordaje.boleto_id == Boleto.id)
         .where(Reserva.fecha_viaje == fecha, Reserva.estado == 'CONFIRMADA', Bus.id.in_(ids),
@@ -144,6 +150,66 @@ class VentaRequest(ReservaCreate):
         return value.strip()
 
 
+class PasajeroEnRuta(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    pasajero_nombre: str = Field(min_length=3, max_length=100)
+    pasajero_cedula: str = Field(pattern=r"^[0-9]{10}$")
+
+
+class VentaEnRuta(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    frecuencia_id: int = Field(gt=0)
+    fecha_viaje: date
+    origen_orden: int = Field(ge=0)
+    destino_orden: int = Field(gt=0)
+    tarifa_completa: bool = False
+    clave_operacion: str = Field(min_length=16, max_length=60, pattern=r'^[a-zA-Z0-9-]+$')
+    pasajeros: list[PasajeroEnRuta] = Field(min_length=1, max_length=10)
+
+
+def hora_operativa():
+    return datetime.now(ZoneInfo("America/Guayaquil")).replace(tzinfo=None)
+
+
+def salida_del_chofer(db, frecuencia, fecha, user, ahora, bloquear=False):
+    if not frecuencia or not frecuencia.activo:
+        raise HTTPException(404, "Frecuencia no disponible.")
+    if fecha != ahora.date():
+        raise HTTPException(409, "Solo puedes vender boletos para tus salidas de hoy.")
+    puntos, _ = tramo(db, frecuencia)
+    bus = bus_disponible(db, frecuencia, fecha, bloquear=bloquear)
+    if bus.chofer_id != user.id or bus.cooperativa_id != user.cooperativa_id:
+        raise HTTPException(403, "La salida corresponde a otro chofer.")
+    salida = datetime.combine(fecha, frecuencia.hora_salida)
+    minutos = (ahora - salida).total_seconds() / 60
+    if minutos < 0:
+        return bus, puntos, 0, "PROGRAMADA"
+    if minutos >= puntos[-1][1]:
+        return bus, puntos, 0, "FINALIZADA"
+    origen_actual = max(i for i, punto in enumerate(puntos[:-1]) if punto[1] <= minutos)
+    return bus, puntos, origen_actual, "EN_CURSO"
+
+
+@router.get('/ventas/en-ruta')
+def salidas_en_ruta(db: Session = Depends(get_db), user: Usuario = Depends(require_roles(Role.CHOFER))):
+    ahora = hora_operativa()
+    fecha = ahora.date()
+    frecuencias = list(db.scalars(select(Frecuencia).join(Bus, Bus.id == Frecuencia.bus_id)
+        .where(Bus.cooperativa_id == user.cooperativa_id, Frecuencia.activo.is_(True))
+        .order_by(Frecuencia.hora_salida, Frecuencia.id)))
+    salidas = []
+    for frecuencia in frecuencias:
+        try:
+            bus, puntos, actual, estado = salida_del_chofer(db, frecuencia, fecha, user, ahora)
+        except HTTPException:
+            continue
+        salidas.append({"frecuencia_id": frecuencia.id, "fecha_viaje": fecha, "disco": bus.numero_disco,
+                        "hora": frecuencia.hora_salida, "precio": frecuencia.precio,
+                        "origen_actual": actual, "estado": estado,
+                        "paradas": [{"ciudad": p[0], "proporcion": p[2]} for p in puntos]})
+    return salidas
+
+
 def respuesta_venta(db, venta):
     reserva = db.get(Reserva, venta.reserva_id)
     resultado = {'reserva_id': reserva.id, 'pago_id': venta.pago_id, 'precio': reserva.precio,
@@ -156,10 +222,16 @@ def respuesta_venta(db, venta):
 
 @router.post('/ventas/presencial', status_code=201)
 def venta_presencial(payload: VentaRequest, response: Response, db: Session = Depends(get_db),
-    user: Usuario = Depends(require_roles(Role.ADMINISTRADOR, Role.OFICINISTA, Role.CHOFER, Role.AYUDANTE))):
+    user: Usuario = Depends(require_roles(Role.ADMINISTRADOR, Role.OFICINISTA))):
+    return registrar_venta(payload, response, db, user)
+
+
+def registrar_venta(payload, response, db, user, en_ruta=False, tarifa_completa=False):
     datos = payload.model_dump(mode='json')
     if payload.pasajero_correo is None:
         datos.pop('pasajero_correo')  # Conserva la huella de ventas anteriores.
+    if en_ruta:
+        datos['tarifa_completa'] = tarifa_completa
     huella = hashlib.sha256(json.dumps(datos, sort_keys=True).encode()).hexdigest()
     # Serializar ventas del mismo viaje y reintentos en MySQL.
     frecuencia = db.scalar(select(Frecuencia).where(Frecuencia.id == payload.frecuencia_id).with_for_update())
@@ -171,17 +243,7 @@ def venta_presencial(payload: VentaRequest, response: Response, db: Session = De
             raise HTTPException(409, 'La operación ya existe con otros datos; inicie una nueva venta')
         response.status_code = 200
         return respuesta_venta(db, existente)
-    rol = normalize_role(user.rol)
-    if rol in {Role.CHOFER, Role.AYUDANTE}:
-        asignacion = Jornada.chofer_id if rol == Role.CHOFER else Jornada.ayudante_id
-        asignada = db.scalar(select(Jornada.id).join(Bus, Bus.id == Jornada.bus_id).where(
-            asignacion == user.id, Jornada.fecha == payload.fecha_viaje,
-            Jornada.frecuencia_id == payload.frecuencia_id,
-            Jornada.bus_id == (frecuencia.bus_id if frecuencia else -1),
-            Bus.cooperativa_id == user.cooperativa_id).with_for_update())
-        if not asignada:
-            raise HTTPException(403, 'Solo puedes emitir boletos para tu salida asignada')
-    if payload.fecha_viaje < hoy():
+    if not en_ruta and payload.fecha_viaje < hoy():
         raise HTTPException(422, 'No se puede vender un viaje pasado')
     if not frecuencia or not frecuencia.activo:
         raise HTTPException(404, 'Frecuencia no disponible')
@@ -199,7 +261,8 @@ def venta_presencial(payload: VentaRequest, response: Response, db: Session = De
         ocupa_asiento(), Reserva.origen_orden < destino,
         Reserva.destino_orden > payload.origen_orden)):
         raise HTTPException(409, 'El asiento ya está reservado para este viaje')
-    _, _, precio = calcular_pasajero(round(frecuencia.precio * (puntos[destino][2] - puntos[payload.origen_orden][2]),2), payload.tipo_pasajero)
+    proporcion = 1 if tarifa_completa else puntos[destino][2] - puntos[payload.origen_orden][2]
+    _, _, precio = calcular_pasajero(round(frecuencia.precio * proporcion, 2), payload.tipo_pasajero)
     try:
         reserva = Reserva(usuario_id=user.id, frecuencia_id=frecuencia.id, fecha_viaje=payload.fecha_viaje,
             bus_asignado_id=bus.id if frecuencia.grupo_id else None,
@@ -213,16 +276,55 @@ def venta_presencial(payload: VentaRequest, response: Response, db: Session = De
             metodo_pago='EFECTIVO', monto=float(precio), estado='APROBADO', revisado_en=datetime.now(timezone.utc))
         db.add(pago)
         db.flush()
+        boleto = Boleto(reserva_id=reserva.id, codigo=secrets.token_urlsafe(32))
         db.add_all([PagoEstadoHistorial(pago_id=pago.id, estado_anterior=None, estado_nuevo='PENDIENTE', cambiado_por_id=user.id),
             PagoEstadoHistorial(pago_id=pago.id, estado_anterior='PENDIENTE', estado_nuevo='APROBADO', cambiado_por_id=user.id),
-            Boleto(reserva_id=reserva.id, codigo=secrets.token_urlsafe(32))])
+            boleto])
         venta = VentaPresencial(clave=payload.clave_operacion, huella=huella, usuario_id=user.id,
             reserva_id=reserva.id, pago_id=pago.id)
         db.add(venta)
-        encolar_boleto(db, reserva.id, payload.pasajero_correo)
         notificar(db, user.id, f'Venta presencial confirmada. Boleto de reserva {reserva.id} disponible.')
-        db.commit()
+        if en_ruta:
+            db.flush()
+            db.add(Abordaje(boleto_id=boleto.id, registrado_por_id=user.id))
+            db.flush()
+        else:
+            encolar_boleto(db, reserva.id, payload.pasajero_correo)
+            db.commit()
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, 'El asiento o la operación ya fueron registrados; actualice la disponibilidad') from None
     return respuesta_venta(db, venta)
+
+
+@router.post('/ventas/en-ruta', status_code=201)
+def vender_en_ruta(datos: VentaEnRuta, response: Response, db: Session = Depends(get_db),
+                   user: Usuario = Depends(require_roles(Role.CHOFER))):
+    claves = [f"{datos.clave_operacion}-{n}" for n in range(1, len(datos.pasajeros) + 1)]
+    frecuencia = db.scalar(select(Frecuencia).where(Frecuencia.id == datos.frecuencia_id).with_for_update())
+    existentes = {v.clave: v for v in db.scalars(select(VentaPresencial).where(
+        VentaPresencial.clave.startswith(datos.clave_operacion + '-')).with_for_update())}
+    if existentes and (set(existentes) != set(claves) or any(v.usuario_id != user.id for v in existentes.values())):
+        raise HTTPException(409, "La clave de venta ya se utilizó.")
+
+    if existentes:
+        asientos = [db.get(Reserva, existentes[k].reserva_id).asiento for k in claves]
+    else:
+        bus, puntos, actual, _ = salida_del_chofer(db, frecuencia, datos.fecha_viaje, user, hora_operativa(), bloquear=True)
+        if not actual <= datos.origen_orden < datos.destino_orden < len(puntos):
+            raise HTTPException(422, "Selecciona un tramo a partir de la parada actual.")
+        liberar_plazos_vencidos(db, frecuencia.id, datos.fecha_viaje)
+        ocupados = set(db.scalars(select(Reserva.asiento).where(
+            Reserva.frecuencia_id == frecuencia.id, Reserva.fecha_viaje == datos.fecha_viaje, ocupa_asiento(),
+            Reserva.origen_orden < datos.destino_orden, Reserva.destino_orden > datos.origen_orden)))
+        asientos = [n for n in range(1, bus.capacidad_asientos + 1) if n not in ocupados][:len(claves)]
+        if len(asientos) < len(claves):
+            raise HTTPException(409, "El tramo no tiene suficientes asientos libres.")
+    boletos = []
+    for pasajero, asiento, clave in zip(datos.pasajeros, asientos, claves):
+        venta = VentaRequest(frecuencia_id=datos.frecuencia_id, fecha_viaje=datos.fecha_viaje,
+                             origen_orden=datos.origen_orden, destino_orden=datos.destino_orden,
+                             asiento=asiento, clave_operacion=clave, **pasajero.model_dump())
+        boletos.append(registrar_venta(venta, response, db, user, en_ruta=True, tarifa_completa=datos.tarifa_completa))
+    db.commit()
+    return {"boletos": boletos, "total": round(sum(b["precio"] for b in boletos), 2)}

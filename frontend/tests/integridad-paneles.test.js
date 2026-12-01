@@ -45,7 +45,7 @@ describe('Integridad de rutas por rol',()=>{
   ['admin',['/admin','/admin/cooperativas','/admin/buses','/admin/rutas','/operacion?seccion=frecuencias','/operacion?seccion=jornadas','/operacion?seccion=configuracion','/oficinista/ventas','/oficinista/pagos','/abordaje'],null],
   ['cooperativa',['/cooperativa','/operacion?seccion=buses','/operacion?seccion=frecuencias','/operacion?seccion=jornadas'],'/oficinista/ventas'],
   ['oficinista',['/oficinista','/oficinista/ventas','/oficinista/reservas','/oficinista/pagos'],'/admin'],
-  ['chofer',['/abordaje'],'/oficinista/ventas'],['ayudante',['/abordaje'],'/admin'],
+  ['chofer',['/abordaje','/venta-en-ruta'],'/oficinista/ventas'],['ayudante',['/abordaje'],'/admin'],
   ['cliente',['/compras','/reservar'],'/admin'],
  ]
  for(const [rol,permitidas,prohibida] of casos){
@@ -53,6 +53,7 @@ describe('Integridad de rutas por rol',()=>{
    const {auth}=usuario(rol),router=crearRouter(createMemoryHistory())
    for(const path of permitidas){await router.push(path);expect(router.currentRoute.value.fullPath).toBe(path)}
    if(prohibida){await router.push(prohibida);expect(router.currentRoute.value.fullPath).toBe(auth.rutaInicio)}
+   if(rol!=='chofer'){await router.push('/venta-en-ruta');expect(router.currentRoute.value.fullPath).toBe(auth.rutaInicio)}
   })
  }
  it('normaliza catálogos para mantener URL y menú alineados',async()=>{
@@ -67,6 +68,20 @@ describe('Integridad de rutas por rol',()=>{
   await router.push('/oficinista/pagos')
   expect(router.currentRoute.value.name).toBe('login');expect(router.currentRoute.value.query.redirect).toBe('/oficinista/pagos')
  })
+})
+
+it('muestra la venta del chofer en su propia página y la enlaza desde abordaje',async()=>{
+ const {pinia}=usuario('chofer'),router=crearRouter(createMemoryHistory())
+ request.mockImplementation(async path => path === '/panel/opciones' ? {frecuencias:[],rutas:[],buses:[]} : [])
+ await router.push('/abordaje')
+ const w=montar(App,pinia,router);await flushPromises()
+ expect(w.get('nav[aria-label="Navegación del panel"]').text()).toContain('Venta en ruta')
+ expect(w.get('main').text()).not.toContain('Actualizar salidas')
+ expect(request).not.toHaveBeenCalledWith('/ventas/en-ruta')
+ await router.push('/venta-en-ruta');await flushPromises()
+ expect(w.get('h1').text()).toBe('Venta en ruta')
+ expect(w.get('main').text()).toContain('Actualizar salidas')
+ expect(request).toHaveBeenCalledWith('/ventas/en-ruta')
 })
 
 it('no oculta fallos de opciones del catálogo al terminar de cargar la tabla',async()=>{
