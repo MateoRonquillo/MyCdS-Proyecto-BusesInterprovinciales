@@ -1,0 +1,32 @@
+BUS-19 — comprobaciones locales del 1 de diciembre de 2026
+Rama: hotfix/BUS-19-migraciones-1.2.1
+Base: db015d28079c6a166c0cc80a19a9daec671b4eb4
+Estado: árbol de trabajo sin commit nuevo; no es evidencia de CI remoto.
+
+Fallo reproducido antes de corregir:
+Can't locate revision identified by 'b10000000005'
+Reproducido con una base MySQL 8 desechable en la revisión histórica 05.
+
+Pruebas:
+Backend Python 3.12 (imagen Docker): 82 passed, 6 skipped.
+Migraciones desde base vacía, histórica 04, histórica 05 y esquema de 1.2.0: 4 passed.
+Operación/concurrencia MySQL: 37 passed.
+Script verificar_migracion.py: datos preservados, ocupación migrada y esquema consistente.
+Frontend Node 22 (Dockerfile): 31 passed; compilación satisfactoria.
+
+Entorno original, después de autorización para usar un volumen nuevo:
+Volumen activo: mycds-bus19-1-2-1-test-data
+Volumen anterior conservado: mycds-proyecto-busesinterprovinciales_db_data
+MySQL: healthy
+Backend: healthy
+Frontend: healthy
+alembic current: b10000000023 (head) (mergepoint)
+alembic check: No new upgrade operations detected.
+http://127.0.0.1:8000/api/v1/health -> 200
+http://127.0.0.1:8080/ -> 200
+http://127.0.0.1:8080/api/v1/health -> 200
+OpenAPI -> versión 1.2.1
+
+El volumen antiguo rechazaba credenciales con MySQL 1045. No se recuperó su
+contraseña ni se migraron sus datos. La nueva base se inicializó vacía por
+indicación del usuario; no se crearon cuentas de aplicación automáticamente.

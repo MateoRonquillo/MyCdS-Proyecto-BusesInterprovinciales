@@ -1,6 +1,6 @@
 {
   "name": "gestion-pasajes-ecuador-frontend",
-  "version": "1.1.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Frontend para el sistema de gestion de pasajes en Ecuador",
   "type": "module",
