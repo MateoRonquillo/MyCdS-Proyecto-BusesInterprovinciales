@@ -1,26 +1,31 @@
 # Gestión de Pasajes Ecuador
 
 Aplicación web para cooperativas de transporte interprovincial, clientes,
-oficinistas y personal de abordaje. Versión en preparación: `1.2.0`, sin publicar.
+oficinistas y personal de abordaje. Versión en preparación: `1.1.0`, sin publicar.
 
 Vue 3, Pinia y Vite en el frontend; FastAPI, SQLAlchemy y Alembic en el backend;
 MySQL 8 y Docker Compose para ejecución integrada. Las operaciones usan datos
 persistentes por defecto.
 
-## Preparación de 1.2.0
+## Preparación de 1.1.0
 
-La rama `release/1.2.0` parte del `develop` local en
-`02b6aea87df7ff08306b584fa7d367bfd04936ef`. El control de cambios se registra en
-[BUS-18](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-18).
-Respecto a la base de `1.1.0` (`8d44d3d`), incorpora los cambios ya integrados de
-boletos PDF/QR, entrega por correo, venta en ruta y abordaje, además de licencia
-y política de seguridad. Los metadatos indican el objetivo de la release;
-no acreditan aprobación, publicación ni despliegue.
+La rama `release/1.1.0` parte de la base histórica de `develop`
+`8d44d3d44c0cde947489f36d35d9bfcc8ff6aa93`. Su preparación se registra en
+[BUS-17](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-17).
+Los metadatos de backend y frontend identifican la versión objetivo; su actualización
+no acredita publicación, aprobación ni despliegue.
 
-Ver [preparación, validaciones y datos del PR](docs/control-cambios/preparacion-release-1.2.0.md)
-y [notas de versión](CHANGELOG.md). Antes de integrar a `main`, se requieren dos
-revisiones técnicas y autorización del cambio. Los ajustes de estabilización
-deben reintegrarse después a `develop` mediante PR.
+Antes de publicar:
+
+1. Validar backend, frontend, compilación, migraciones y concurrencia MySQL sobre
+   el SHA final de la candidata; registrar evidencias en BUS-17.
+2. Revisar las [notas de versión](CHANGELOG.md), el plan de implementación y la
+   reversión en el control de cambios. Los reportes históricos no validan esta candidata.
+3. Solicitar un PR de `release/1.1.0` a `main`, con los dos revisores requeridos y
+   autorización del cambio antes de integrar.
+4. Crear el tag `v1.1.0` sobre el commit aprobado en `main` y publicar sus notas.
+5. Reintegrar los ajustes de `release/1.1.0` en `develop` mediante PR antes de
+   preparar `release/1.2.0` desde el `develop` actualizado.
 
 ## Ejecución con Docker
 

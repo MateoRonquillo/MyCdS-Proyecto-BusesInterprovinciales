@@ -1,32 +1,19 @@
 # Registro de cambios
 
-## 1.2.0 — en preparación, sin publicar
+## 1.1.0 — en preparación, sin publicar
 
-Base: `02b6aea87df7ff08306b584fa7d367bfd04936ef`, coincidente con `develop` local
-al iniciar `release/1.2.0`. Control de cambios:
-[BUS-18](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-18).
+Base: `8d44d3d44c0cde947489f36d35d9bfcc8ff6aa93`, en `release/1.1.0`.
+Control de cambios: [BUS-17](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-17).
 
-### Cambios ya integrados respecto a la base de 1.1.0
+### Preparación
 
-- Boletos PDF con QR, descarga y entrega por correo electrónico (BUS-16).
-- Venta en ruta y registro de abordaje, con pruebas de permisos actualizadas (BUS-16).
-- Actualización de la licencia MIT y de la política de seguridad.
+- Unificar en `1.1.0` los metadatos de la API, el paquete frontend y su lockfile,
+  conservando las versiones de las dependencias.
+- Documentar la base y el flujo de validación, revisión, autorización, publicación
+  y reintegración a `develop` en el README.
 
-### Preparación de la release
-
-- Metadatos de backend, frontend y lockfile unificados en `1.2.0`, sin actualizar dependencias.
-- Documentación del alcance, controles pendientes, validaciones y datos propuestos del PR.
-
-Ver [preparación de 1.2.0](docs/control-cambios/preparacion-release-1.2.0.md).
-La validación integral, aprobación, publicación y despliegue siguen pendientes.
-
-## 1.1.0 — referencia de preparación
-
-Preparada en `release/1.1.0` desde `8d44d3d44c0cde947489f36d35d9bfcc8ff6aa93`,
-con metadatos de versión y documentación asociados a
-[BUS-17](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-17).
-El commit local de preparación es `d3e0059`. Esta referencia no certifica su publicación
-ni supone que los cambios posteriores de `develop` estén incluidos en `1.1.0`.
+Validación de la candidata, aprobación, PR, tag y despliegue pendientes.
+Esta entrada no incorpora los cambios posteriores de `develop` destinados a `1.2.0`.
 
 ## 1.0.0-rc.1 — candidata local, sin publicar
 
