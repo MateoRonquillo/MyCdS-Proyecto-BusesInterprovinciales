@@ -4,24 +4,33 @@
 
 1. Crear una cuenta desde Ingresar → Regístrate. Usar cédula válida y contraseña
    de al menos 12 caracteres.
-2. Seleccionar provincia y ciudad de origen, provincia y ciudad de destino y fecha.
-   Las opciones corresponden a conexiones configuradas, incluidas las paradas de una ruta. Filtrar cooperativa, horario, precio, asiento, chasis, carrocería y
-   viaje directo/con paradas. Abrir «Ver bus» para consultar disco, placa y foto.
-3. Seleccionar viaje, registrar pasajeros y elegir un asiento libre por pasajero.
-   La numeración VIP se muestra antes de la selección; los otros son normales.
-4. Confirmar las reservas. El precio se calcula en el servidor, incluido el tramo.
-5. Ir a Mis compras y registrar cada pago por depósito o transferencia, con la
-   referencia y una imagen PNG/JPEG de hasta 2 MB. Esperar la revisión manual.
+2. Escribir el nombre de la ciudad de origen y elegirla de las sugerencias.
+   Repetir para el destino y elegir la fecha. En los resultados se puede filtrar
+   por cooperativa, horario, precio, asiento, chasis, carrocería y tipo de viaje.
+   En móvil, los filtros se abren con «Filtrar salidas». «Ver bus» muestra disco,
+   placa y foto.
+3. Seleccionar el viaje, elegir un asiento libre por pasajero y completar los
+   datos de la persona asignada a cada asiento.
+   Los asientos VIP llevan una estrella. El resumen de selección muestra el
+   asiento asignado a cada pasajero.
+4. Revisar el precio unitario y descuento por boleto, subtotal, IVA y total.
+   El servidor calcula la tarifa del tramo. «Reservar y continuar al pago»
+   guarda todos los asientos de la compra juntos e inicia el plazo de cinco minutos.
+5. Adjuntar la referencia y un comprobante PNG/JPEG de hasta 2 MB en ese plazo.
+   Un solo comprobante puede cubrir el total de los boletos de la compra.
+   Si se recibe a tiempo, los asientos se conservan durante la revisión manual.
 6. Consultar el estado y las notificaciones en Mis compras. Si se rechaza el pago,
-   corregir el comprobante y registrar uno nuevo. No crear otra reserva.
-7. Descargar el boleto completo y/o QR al confirmarse el pago. El HTML se puede
-   conservar e imprimir; el boleto sigue disponible desde el historial.
+   corregir el comprobante si el plazo de la reserva sigue abierto. Una reserva
+   expirada libera el asiento.
+7. Descargar los boletos en PDF o sus QR por separado al confirmarse el pago. La cuenta
+   compradora recibe todos los PDF en un correo. Cada pasajero recibe su propio boleto
+   en la dirección indicada durante la compra.
 8. Presentar cédula y QR al abordar. «Comprar otro boleto» permite iniciar otra compra.
 
-Se permite cancelar o cambiar el asiento de reservas pendientes mediante la API;
-la pantalla de compras ofrece cancelación. Las compras de varios pasajeros crean
-una reserva y un pago por asiento. Si una reserva falla, el cliente intenta cancelar
-las creadas previamente; consulte Mis compras si se pierde la conexión.
+Se permite cancelar o cambiar el asiento de reservas pendientes mediante la API.
+La pantalla de compras ofrece cancelación. El personal revisa el comprobante por
+compra, con el importe total y los datos de cada boleto.
+Tarjeta de débito y PayPal requieren configurar una pasarela y una cuenta de comercio.
 
 ## Oficinista
 
@@ -31,7 +40,7 @@ una tarifa preferencial y pulsar «Confirmar cobro y emitir boleto». El cobro y
 
 En la bandeja se consultan reservas y pagos de clientes. «Ver comprobante» abre
 el archivo privado; comprobar monto, referencia y movimiento en la cuenta bancaria
-por el procedimiento de la cooperativa. Aprobar genera el boleto; rechazar exige
+por el procedimiento de la cooperativa. Aprobar emite todos los boletos de la compra. Rechazar exige
 un motivo. No registrar dinero recibido basándose únicamente en la imagen.
 
 Si falla un paso de una venta presencial, se muestra el ID de reserva para retomar
@@ -39,21 +48,54 @@ el pago desde la bandeja. No repetir la venta sin consultar su estado.
 
 ## Administrador y cooperativa
 
-El administrador crea las cooperativas y rutas. El formulario ofrece ciudades
+En «Cooperativas → Nueva cooperativa», completa los pasos de empresa, contacto
+y revisión. La ficha admite nombre comercial, razón social, RUC,
+representante legal, referencia del permiso de operación, teléfono, correo y
+dirección administrativos, sitio web, logo y color. El sistema crea la cooperativa
+y su cuenta institucional sin cédula personal en la misma operación. Genera un
+correo de acceso basado en el nombre y una contraseña segura. Copia la contraseña
+en la pantalla de confirmación, donde se muestra por única vez.
+«Ver ficha» reúne los datos, cuentas administradoras y cifras de flota y salidas.
+«Dar de baja» retira la oferta de la venta y conserva el historial de compras.
+
+El administrador del sistema también configura las rutas. El formulario ofrece ciudades
 agrupadas por provincia y selectores con nombres para cooperativa, ruta y bus.
+En «Ciudades» puede complementar el catálogo geográfico con localidades adicionales.
 «Añadir parada» incorpora campos de ciudad, minutos desde origen y proporción
 acumulada de tarifa (entre 0 y 1). Los tiempos y proporciones deben crecer.
 Ejemplo: Latacunga, 90 minutos, 0.25. Para una tarifa completa de USD 20,
 el primer tramo costará USD 5 y el restante USD 15.
 
-Las cuentas de cooperativa gestionan únicamente sus buses y frecuencias.
+En «Mi cooperativa», su administrador puede actualizar los datos de la empresa,
+su contacto y su identidad. En «Mi flota» y «Frecuencias» gestiona sus unidades y
+horarios. El administrador general mantiene el catálogo de «Modelos de bus».
+Al elegir un modelo en la ficha de un bus se completan la capacidad, el chasis,
+la carrocería y los asientos VIP. «Grupos de buses» organiza las unidades dentro
+de cada cooperativa.
 Registrar la plantilla como capacidad y números VIP separados por comas. Completar
 chasis, carrocería y fotografía mediante URL HTTP/HTTPS. La frecuencia requiere
 ruta, bus propio, hora, tarifa y referencia de resolución ANT previamente revisada.
 
-La hoja de trabajo se ingresa en «jornadas» para una fecha: bus y frecuencia asignada,
-o frecuencia vacía para día de parada. La candidata admite una salida por bus y día
-en la hoja. Sin hoja explícita se utiliza la frecuencia habitual. No permite una
+En «Promociones», el administrador general configura la tarifa diaria y las
+instrucciones de transferencia. La cooperativa selecciona una ruta propia con
+salidas activas, indica una vigencia de 1 a 30 días y adjunta el comprobante.
+El administrador verifica el abono antes de aprobar. La portada muestra las
+promociones aprobadas durante su vigencia con la etiqueta «Patrocinada».
+En «Configuración» se puede publicar un aviso operativo para cambios de terminal,
+cierres viales o desvíos.
+
+Para programar una flota, crea un grupo y registra sus buses. Puedes aplicar un modelo
+del sistema o una plantilla de tu cooperativa. En el mapa del bus, pulsa los asientos
+para alternar entre normal y VIP. «Guardar diseño como plantilla» permite reutilizar
+la capacidad, el chasis, la carrocería y la distribución VIP en otras unidades.
+
+En «Frecuencias», elige el grupo, un bus de referencia y la fecha de inicio. En la
+«Hoja de trabajo», abre una celda para elegir el bus de esa salida. La cuadrícula
+muestra siete días consecutivos. Una unidad puede cubrir varias salidas siempre
+que los recorridos no se crucen. Una frecuencia agrupada aparece a la venta
+cuando se le asigna un bus para el día consultado. «Jornadas y paradas» permite
+indicar un día de parada. Las frecuencias anteriores que no tienen grupo mantienen
+su bus habitual. No permite una
 planificación que deje reservas activas sin su frecuencia. El equipo debe organizar
 las jornadas antes de habilitar la venta de la fecha.
 

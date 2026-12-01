@@ -102,8 +102,8 @@ base desechable; sus tablas se eliminan al terminar. Nunca usar una base real.
 - QR de un solo uso para registrar el abordaje en la fecha del viaje.
 - Nombre, logo, color, redes y soporte configurables.
 
-El boleto se descarga como HTML con información y QR, para conservarlo,
-imprimirlo o guardarlo como PDF desde el navegador. La cámara de abordaje necesita
+El boleto se descarga en PDF con los datos del viaje y el QR de abordaje. Si el
+correo está habilitado, la confirmación de compra adjunta ese mismo PDF. La cámara de abordaje necesita
 HTTPS y compatibilidad con `BarcodeDetector`; también admite lectores QR externos.
 Las tarifas preferenciales conservan la política del prototipo (50%); se verifica
 la cédula estructuralmente y el oficinista confirma el respaldo documental antes
