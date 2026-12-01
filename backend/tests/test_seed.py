@@ -30,8 +30,8 @@ def test_datos_demo_roles_compras_y_repeticion_sin_sobrescribir(db):
     assert all(cedula_valida(cedula_demo(n)) for n in range(1, 8))
     assert {u.rol for u in db.scalars(select(Usuario))} == {'admin','cooperativa','oficinista','cliente','chofer','ayudante'}
     assert db.scalar(select(func.count()).select_from(Cooperativa)) == 3
-    assert db.scalar(select(func.count()).select_from(Frecuencia)) == 6
-    assert db.scalar(select(func.count()).select_from(Ruta)) == 4
+    assert db.scalar(select(func.count()).select_from(Frecuencia)) == 11
+    assert db.scalar(select(func.count()).select_from(Ruta)) == 9
     assert db.scalar(select(func.count()).select_from(Boleto)) == 4
     assert db.scalar(select(func.count()).select_from(Abordaje)) == 1
     assert Counter(db.scalars(select(Pago.estado))) == {'APROBADO':4,'PENDIENTE':1,'RECHAZADO':1}
@@ -42,7 +42,7 @@ def test_datos_demo_roles_compras_y_repeticion_sin_sobrescribir(db):
     db.commit()
     assert run_seed(db, 'Otra-clave-demo-2026!')['compras_nuevas'] == 0
     assert db.scalar(select(func.count()).select_from(Reserva)) == 9
-    assert db.scalar(select(func.count()).select_from(Ruta)) == 4
+    assert db.scalar(select(func.count()).select_from(Ruta)) == 9
     assert cliente.password_hash == original_hash
     assert cliente.nombre == 'Nombre editado durante la demo'
     assert reserva.estado == 'CANCELADA'

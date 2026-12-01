@@ -61,6 +61,7 @@ jobs:
         run: python -m pytest -v --junitxml=reports/pytest.xml
         env:
           DATABASE_URL: sqlite://
+          TZ: America/Guayaquil
 
       - name: Guardar reporte de pruebas
         if: ${{ !cancelled() }}
