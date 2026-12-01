@@ -1,11 +1,26 @@
 # Gestión de Pasajes Ecuador
 
 Aplicación web para cooperativas de transporte interprovincial, clientes,
-oficinistas y personal de abordaje. Candidata de primera versión: `1.0.0-rc.1`.
+oficinistas y personal de abordaje. Versión en preparación: `1.2.0`, sin publicar.
 
 Vue 3, Pinia y Vite en el frontend; FastAPI, SQLAlchemy y Alembic en el backend;
 MySQL 8 y Docker Compose para ejecución integrada. Las operaciones usan datos
 persistentes por defecto.
+
+## Preparación de 1.2.0
+
+La rama `release/1.2.0` parte del `develop` local en
+`02b6aea87df7ff08306b584fa7d367bfd04936ef`. El control de cambios se registra en
+[BUS-18](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-18).
+Respecto a la base de `1.1.0` (`8d44d3d`), incorpora los cambios ya integrados de
+boletos PDF/QR, entrega por correo, venta en ruta y abordaje, además de licencia
+y política de seguridad. Los metadatos indican el objetivo de la release;
+no acreditan aprobación, publicación ni despliegue.
+
+Ver [preparación, validaciones y datos del PR](docs/control-cambios/preparacion-release-1.2.0.md)
+y [notas de versión](CHANGELOG.md). Antes de integrar a `main`, se requieren dos
+revisiones técnicas y autorización del cambio. Los ajustes de estabilización
+deben reintegrarse después a `develop` mediante PR.
 
 ## Ejecución con Docker
 
@@ -124,9 +139,9 @@ de aprobar. No existe consulta automática al Registro Civil o a la ANT.
 - [Guion de defensa](docs/informe/defensa.md).
 - [Contribución y Gitflow](CONTRIBUTING.md).
 
-La publicación de `1.0.0` requiere validar el dominio HTTPS, datos operativos,
-resoluciones, tarifas y evidencia de aceptación del equipo. No se ha desplegado
-esta candidata en producción ni registrado decisiones en Jira/GitHub.
+La publicación de `1.2.0` requiere validar el dominio HTTPS, datos operativos,
+resoluciones, tarifas y evidencia de aceptación del equipo. Esta preparación no
+acredita despliegue productivo ni decisiones de aprobación en Jira/GitHub.
 
 ## Licencia y cita
 
