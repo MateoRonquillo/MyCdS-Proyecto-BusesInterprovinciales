@@ -113,3 +113,37 @@ it('recupera una sesión vencida y no invalida una sesión nueva por una respues
  expect(router.currentRoute.value.name).toBe('login');expect(router.currentRoute.value.query.redirect).toBe('/panel')
  expect(router.currentRoute.value.query.sesion).toBe('expirada')
 })
+
+it('separa la navegación personal del panel operativo y permite regresar al dashboard',async()=>{
+ const {pinia}=usuario('cooperativa')
+ const router=crearRouter(createMemoryHistory())
+ await router.push('/configuracion/cuenta')
+ const w=mount({template:'<RouterView />'},{attachTo:document.body,global:{plugins:[pinia,router]}})
+ wrappers.push(w)
+ await flushPromises()
+ const nav=w.get('nav[aria-label="Navegación de mi cuenta"]')
+ expect(nav.findAll('a').map(a=>a.text())).toEqual(['Configuración personal','Información legal','Vías de contacto','Seguridad'])
+ expect(w.find('nav[aria-label="Navegación del panel"]').exists()).toBe(false)
+ await nav.get('a[href="/configuracion/cuenta/contacto"]').trigger('click')
+ await flushPromises()
+ expect(w.get('h1').text()).toBe('Vías de contacto')
+ expect(document.activeElement).toBe(w.get('.cuenta-panel').element)
+ expect(w.get('a[href="/cooperativa"].volver').text()).toContain('Volver al dashboard')
+})
+
+it('diseña y renderiza la distribución visual de asientos en EditorDistribucion', async () => {
+ const EditorDistribucion = (await import('../src/components/admin/EditorDistribucion.vue')).default
+ const w = mount(EditorDistribucion, {
+  props: {
+   modelValue: {
+    pisos: 1,
+    tipos: ['Normal', 'VIP'],
+    asientos: [{ piso: 1, tipo: 'Normal' }, { piso: 1, tipo: 'VIP' }],
+    servicios: [{ piso: 1, tipo: 'Baño', zona: 'Parte trasera' }],
+   },
+   capacidad: 2,
+  },
+ })
+ expect(w.text()).toContain('Conductor')
+ expect(w.text()).toContain('Baño')
+})

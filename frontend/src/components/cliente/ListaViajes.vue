@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import TarjetaViaje from './TarjetaViaje.vue'
-import { useViajesStore } from '../../stores/viajes'
+import { ORDENES, useViajesStore } from '../../stores/viajes'
 
 const store = useViajesStore()
 const emit = defineEmits(['reintentar'])
@@ -24,8 +24,7 @@ const sinCoincidencias = computed(() => store.resultados.length > 0 && store.via
     <!-- Inicial -->
     <div v-if="store.estado === 'inicial'" class="aviso">
       <div class="aviso-icono" aria-hidden="true">↗</div>
-      <span class="section-kicker">RESULTADOS</span>
-      <h2>Tu próxima aventura comienza aquí</h2>
+      <h2>Consulta las salidas</h2>
       <p>Ingresa el origen, el destino y la fecha para ver los horarios, cooperativas y asientos disponibles.</p>
     </div>
 
@@ -46,8 +45,8 @@ const sinCoincidencias = computed(() => store.resultados.length > 0 && store.via
     <!-- Sin viajes para la ruta -->
     <div v-else-if="store.resultados.length === 0" class="aviso">
       <div class="aviso-icono" aria-hidden="true">∅</div>
-      <h2>No hay viajes para esta ruta</h2>
-      <p>No encontramos salidas de {{ store.consulta.origen }} a {{ store.consulta.destino }} el {{ fechaLarga }}. Prueba con otra fecha o revisa los nombres de las ciudades.</p>
+      <h2>No hay salidas con suficientes asientos</h2>
+      <p>No encontramos cupo para {{ store.consulta.cantidad_asientos || 1 }} en el trayecto de {{ store.consulta.origen }} a {{ store.consulta.destino }} el {{ fechaLarga }}. Prueba con otra fecha o cambia la cantidad de asientos.</p>
     </div>
 
     <!-- Resultados -->
@@ -58,7 +57,14 @@ const sinCoincidencias = computed(() => store.resultados.length > 0 && store.via
           <h2>{{ titulo }}</h2>
           <p class="fecha">{{ fechaLarga }}</p>
         </div>
-        <span v-if="store.datosSimulados" class="demo" title="El backend aún no expone /api/v1/viajes">Datos de demostración</span>
+        <div class="lista-opciones">
+          <span v-if="store.datosSimulados" class="demo">Datos de demostración</span>
+          <label class="lista-orden">Ordenar por
+            <select v-model="store.filtros.orden">
+              <option v-for="orden in ORDENES" :key="orden.valor" :value="orden.valor">{{ orden.etiqueta }}</option>
+            </select>
+          </label>
+        </div>
       </header>
 
       <div v-if="sinCoincidencias" class="aviso">
@@ -78,7 +84,10 @@ const sinCoincidencias = computed(() => store.resultados.length > 0 && store.via
 .lista-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
 .lista-cab h2 { font-size: 24px; letter-spacing: -.04em; margin: 6px 0 2px; }
 .fecha { margin: 0; font-size: 13px; color: var(--muted); }
-.demo { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8a5a10; background: #fdf1dc; border: 1px solid #f0d9ab; padding: 5px 10px; border-radius: 30px; white-space: nowrap; }
+.lista-opciones { display: grid; justify-items: start; gap: 8px; }
+.lista-orden { display: grid; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 650; }
+.lista-orden select { min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.demo { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--warning); background: var(--warning-bg); border: 1px solid var(--border); padding: 5px 10px; border-radius: 30px; white-space: nowrap; }
 .viajes { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .aviso { display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: center; min-height: 340px; padding: 27px; background: radial-gradient(circle at 50% 28%, var(--surface-soft), var(--surface) 60%); border: 1px solid var(--color-borde); border-radius: 12px; }
 .aviso-icono { width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; background: var(--brand-soft); color: var(--brand); font-size: 40px; margin-bottom: 14px; }
@@ -89,7 +98,7 @@ const sinCoincidencias = computed(() => store.resultados.length > 0 && store.via
 .accion { background: var(--brand); color: var(--surface); border: 0; border-radius: 7px; padding: 10px 22px; font-size: 12px; font-weight: 800; }
 .accion:hover { background: var(--brand-hover); }
 .esqueletos { display: grid; gap: 12px; }
-.esqueleto { height: 110px; border-radius: 12px; background: linear-gradient(90deg, #eef3f3 25%, #f8fbfb 50%, #eef3f3 75%); background-size: 200% 100%; animation: brillo 1.2s infinite linear; }
+.esqueleto { height: 110px; border-radius: 12px; background: linear-gradient(90deg, var(--surface-soft) 25%, var(--surface-hover) 50%, var(--surface-soft) 75%); background-size: 200% 100%; animation: brillo 1.2s infinite linear; }
 @keyframes brillo { to { background-position: -200% 0; } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .esqueleto { animation: none; } }

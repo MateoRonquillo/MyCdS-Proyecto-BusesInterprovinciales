@@ -17,8 +17,7 @@ class EstadoPago(StrEnum):
     RECHAZADO = "RECHAZADO"
 
 
-class PagoCreate(BaseModel):
-    reserva_id: int = Field(gt=0)
+class DatosPago(BaseModel):
     metodo_pago: MetodoPago
     monto: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
     referencia: str | None = Field(default=None, max_length=100)
@@ -41,6 +40,21 @@ class PagoCreate(BaseModel):
         return self
 
 
+class PagoCreate(DatosPago):
+    reserva_id: int = Field(gt=0)
+
+
+class PagoLote(DatosPago):
+    reserva_ids: list[int] = Field(min_length=1, max_length=10)
+
+    @field_validator("reserva_ids")
+    @classmethod
+    def reservas_distintas(cls, ids):
+        if any(i <= 0 for i in ids) or len(set(ids)) != len(ids):
+            raise ValueError("Indica reservas válidas y distintas")
+        return ids
+
+
 class RechazoPagoRequest(BaseModel):
     motivo: str = Field(min_length=1, max_length=255)
 
@@ -61,6 +75,8 @@ class PagoResponse(BaseModel):
     revisado_por_id: int | None
     metodo_pago: MetodoPago
     monto: float
+    monto_lote: float | None = None
+    lote_id: str | None = None
     referencia: str | None
     estado: EstadoPago
     motivo_rechazo: str | None

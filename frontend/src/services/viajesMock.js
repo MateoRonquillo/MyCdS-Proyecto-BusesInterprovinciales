@@ -67,6 +67,7 @@ export function generarViajesMock({ origen, destino, fecha }) {
     const sem = semilla(`${trayecto.a}${trayecto.b}${fecha}${hora}`)
     const tipo = TIPOS_BUS[sem % TIPOS_BUS.length]
     const recargo = tipo === 'Ejecutivo' ? 1.25 : tipo === 'Semicama' ? 1.1 : 1
+    const disponibles = asientos(sem)
     items.push({
       id: sem,
       cooperativa: { ...COOPERATIVAS[claveCoop], logo_url: null },
@@ -77,7 +78,10 @@ export function generarViajesMock({ origen, destino, fecha }) {
       hora_llegada: sumarMinutos(hora, trayecto.min),
       duracion_min: trayecto.min,
       precio: Math.round(trayecto.precio * recargo * 100) / 100,
-      asientos_disponibles: asientos(sem),
+      asientos_disponibles: disponibles,
+      tipos_asiento: ['NORMAL'],
+      disponibilidad_por_tipo: { NORMAL: disponibles, VIP: 0 },
+      tipo_viaje: 'DIRECTO',
       tipo_bus: tipo,
     })
   })

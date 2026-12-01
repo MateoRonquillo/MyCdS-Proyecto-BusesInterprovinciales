@@ -22,3 +22,5 @@ from app.api.routes.paneles import router as paneles_router
 api_router.include_router(paneles_router)
 from app.api.routes.destinos import router as destinos_router
 api_router.include_router(destinos_router)
+from app.api.routes.promociones import router as promociones_router
+api_router.include_router(promociones_router)

@@ -70,6 +70,7 @@ function tarifaMock(viaje, tipos) {
   return {
     cantidad_pasajeros: tipos.length,
     subtotal: redondear(viaje.precio * tipos.length),
+    impuestos: 0,
     descuento_total: redondear(detalle.reduce((a, d) => a + d.descuento, 0)),
     total: redondear(detalle.reduce((a, d) => a + d.total, 0)),
     detalle,
@@ -82,7 +83,7 @@ export async function obtenerDisponibilidad(viaje) {
     return { capacidad: 40, ocupados: ocupadosMock(viaje) }
   }
   const d = await pedir(`/reservas/disponibilidad/${viaje.id}?fecha=${viaje.fecha}&origen_orden=${viaje.origen_orden ?? 0}${viaje.destino_orden == null ? '' : `&destino_orden=${viaje.destino_orden}`}`)
-  return { capacidad: d.capacidad_total, ocupados: d.asientos_ocupados, mapa: d.mapa_asientos }
+  return { capacidad: d.capacidad_total, ocupados: d.asientos_ocupados, mapa: d.mapa_asientos, distribucion:d.distribucion }
 }
 
 export async function calcularTarifa(viaje, tipos) {
@@ -94,27 +95,33 @@ export async function calcularTarifa(viaje, tipos) {
 }
 
 export async function crearReservas(viaje, pasajeros) {
+  if (!USAR_MOCKS) {
+    return pedir('/reservas/lote', {
+      method: 'POST',
+      body: JSON.stringify({
+        pasajeros: pasajeros.map(p => ({
+          frecuencia_id: viaje.id, fecha_viaje: viaje.fecha, asiento: p.asiento, tipo_pasajero: p.tipo,
+          pasajero_nombre: p.nombres, pasajero_cedula: p.cedula, pasajero_correo: p.correo,
+          origen_orden: viaje.origen_orden ?? 0,
+          destino_orden: viaje.destino_orden,
+        })),
+      }),
+    })
+  }
   const creadas = []
+  const vence_en = new Date(Date.now() + 5 * 60 * 1000).toISOString()
   try {
     for (const p of pasajeros) {
-      if (USAR_MOCKS) {
-        await pausa(150)
-        const clave = `${viaje.id}|${viaje.fecha}|${p.asiento}`
-        if (reservadasMock.has(clave)) throw new ApiError('El asiento ya está reservado para este viaje', 409)
-        reservadasMock.add(clave)
-        creadas.push({ id: Date.now() + creadas.length, asiento: p.asiento, tipo_pasajero: p.tipo, precio: tarifaMock(viaje, [p.tipo]).total, estado: 'PENDIENTE' })
-      } else {
-        creadas.push(await pedir('/reservas', {
-          method: 'POST',
-          body: JSON.stringify({ frecuencia_id: viaje.id, fecha_viaje: viaje.fecha, asiento: p.asiento, tipo_pasajero: p.tipo, pasajero_nombre: p.nombres, pasajero_cedula: p.cedula, origen_orden: viaje.origen_orden ?? 0, destino_orden: viaje.destino_orden }),
-        }))
-      }
+      await pausa(150)
+      const clave = `${viaje.id}|${viaje.fecha}|${p.asiento}`
+      if (reservadasMock.has(clave)) throw new ApiError('El asiento ya está reservado para este viaje', 409)
+      reservadasMock.add(clave)
+      creadas.push({ id: Date.now() + creadas.length, asiento: p.asiento, tipo_pasajero: p.tipo, precio: tarifaMock(viaje, [p.tipo]).total, estado: 'PENDIENTE', vence_en })
     }
     return creadas
   } catch (e) {
     for (const r of creadas) {
-      if (USAR_MOCKS) reservadasMock.delete(`${viaje.id}|${viaje.fecha}|${r.asiento}`)
-      else await pedir(`/reservas/${r.id}`, { method: 'DELETE' }).catch(() => {})
+      reservadasMock.delete(`${viaje.id}|${viaje.fecha}|${r.asiento}`)
     }
     throw e
   }

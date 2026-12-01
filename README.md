@@ -1,11 +1,31 @@
 # Gestión de Pasajes Ecuador
 
 Aplicación web para cooperativas de transporte interprovincial, clientes,
-oficinistas y personal de abordaje. Candidata de primera versión: `1.0.0-rc.1`.
+oficinistas y personal de abordaje. Versión en preparación: `1.1.0`, sin publicar.
 
 Vue 3, Pinia y Vite en el frontend; FastAPI, SQLAlchemy y Alembic en el backend;
 MySQL 8 y Docker Compose para ejecución integrada. Las operaciones usan datos
 persistentes por defecto.
+
+## Preparación de 1.1.0
+
+La rama `release/1.1.0` parte de la base histórica de `develop`
+`8d44d3d44c0cde947489f36d35d9bfcc8ff6aa93`. Su preparación se registra en
+[BUS-17](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-17).
+Los metadatos de backend y frontend identifican la versión objetivo; su actualización
+no acredita publicación, aprobación ni despliegue.
+
+Antes de publicar:
+
+1. Validar backend, frontend, compilación, migraciones y concurrencia MySQL sobre
+   el SHA final de la candidata; registrar evidencias en BUS-17.
+2. Revisar las [notas de versión](CHANGELOG.md), el plan de implementación y la
+   reversión en el control de cambios. Los reportes históricos no validan esta candidata.
+3. Solicitar un PR de `release/1.1.0` a `main`, con los dos revisores requeridos y
+   autorización del cambio antes de integrar.
+4. Crear el tag `v1.1.0` sobre el commit aprobado en `main` y publicar sus notas.
+5. Reintegrar los ajustes de `release/1.1.0` en `develop` mediante PR antes de
+   preparar `release/1.2.0` desde el `develop` actualizado.
 
 ## Ejecución con Docker
 
@@ -29,6 +49,31 @@ El administrador crea cooperativas, rutas, buses y frecuencias desde `/operacion
 Las cuentas internas se provisionan con el mismo comando y `--rol oficinista`,
 `cooperativa`, `chofer` o `ayudante`; los tres últimos requieren `--cooperativa-id`.
 Los clientes pueden registrarse en `/registro`.
+
+## Envío de boletos por Gmail
+
+El pago aprobado genera un correo para la cuenta que realizó la reserva. En una
+venta en ventanilla, el oficinista puede ingresar el correo del pasajero. Cada
+correo incluye los datos del viaje y el QR de abordaje. Si el pasajero prefiere
+no proporcionar correo, el boleto se puede descargar desde el panel de venta.
+
+Activa la verificación en dos pasos y crea una
+[contraseña de aplicación de Google](https://support.google.com/accounts/answer/185833).
+Configura `GMAIL_SMTP_USER` con la dirección completa del remitente y
+`GMAIL_SMTP_APP_PASSWORD` con la contraseña de aplicación en `.env`. Docker Compose
+inyecta ambas variables al backend. Aplica `alembic upgrade head` antes de iniciar
+el backend fuera de Docker. La conexión a `smtp.gmail.com:465` usa TLS.
+
+El envío se registra en la misma transacción que la emisión y se procesa en
+segundo plano. Con las variables vacías, los envíos quedan en cola. Los errores
+transitorios se reintentan hasta cinco intentos y las ventas permanecen confirmadas.
+El sistema descarta entregas de reservas que dejaron de estar confirmadas o cuyo
+viaje ya pasó. Los boletos emitidos antes de esta migración conservan su descarga.
+
+En **Hoja de trabajo**, asigna al chofer y al ayudante de la cooperativa a la salida.
+Desde **Emitir boleto de mi ruta**, ambos pueden cobrar y emitir boletos para
+su frecuencia y fecha asignadas. En el manifiesto, **Registrar ingreso** permite
+confirmar a un pasajero tras verificar su identidad y boleto.
 
 ## Desarrollo y pruebas
 

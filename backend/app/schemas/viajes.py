@@ -8,6 +8,13 @@ class CooperativaViaje(BaseModel):
     nombre: str
     color_principal: str | None = None
     logo_url: str | None = None
+    telefono: str | None = None
+    sitio_web: str | None = None
+
+
+class ParadaViaje(BaseModel):
+    ciudad: str
+    hora: str
 
 
 class ViajeResponse(BaseModel):
@@ -21,6 +28,7 @@ class ViajeResponse(BaseModel):
     duracion_min: int
     precio: float
     asientos_disponibles: int
+    disponibilidad_por_tipo: dict[str, int] = {}
     tipo_bus: str | None = None
     origen_orden: int = 0
     destino_orden: int = 1
@@ -32,6 +40,7 @@ class ViajeResponse(BaseModel):
     fotografia_url: str | None = None
     tipo_viaje: str = "DIRECTO"
     tipos_asiento: list[str] = []
+    paradas: list[ParadaViaje] = []
     asientos_vip: list[int] = []
 
 
