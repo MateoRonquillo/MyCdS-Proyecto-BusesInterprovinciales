@@ -1,5 +1,20 @@
 # Registro de cambios
 
+## 1.1.0 — en preparación, sin publicar
+
+Base: `8d44d3d44c0cde947489f36d35d9bfcc8ff6aa93`, en `release/1.1.0`.
+Control de cambios: [BUS-17](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-17).
+
+### Preparación
+
+- Unificar en `1.1.0` los metadatos de la API, el paquete frontend y su lockfile,
+  conservando las versiones de las dependencias.
+- Documentar la base y el flujo de validación, revisión, autorización, publicación
+  y reintegración a `develop` en el README.
+
+Validación de la candidata, aprobación, PR, tag y despliegue pendientes.
+Esta entrada no incorpora los cambios posteriores de `develop` destinados a `1.2.0`.
+
 ## 1.0.0-rc.1 — candidata local, sin publicar
 
 ### Funciones
