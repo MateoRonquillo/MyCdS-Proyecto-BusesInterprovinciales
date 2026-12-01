@@ -1,31 +1,24 @@
 # Gestión de Pasajes Ecuador
 
 Aplicación web para cooperativas de transporte interprovincial, clientes,
-oficinistas y personal de abordaje. Versión en preparación: `1.1.0`, sin publicar.
+oficinistas y personal de abordaje. Versión en preparación: `1.2.1`, sin publicar.
 
 Vue 3, Pinia y Vite en el frontend; FastAPI, SQLAlchemy y Alembic en el backend;
 MySQL 8 y Docker Compose para ejecución integrada. Las operaciones usan datos
 persistentes por defecto.
 
-## Preparación de 1.1.0
+## Hotfix 1.2.1: compatibilidad de migraciones
 
-La rama `release/1.1.0` parte de la base histórica de `develop`
-`8d44d3d44c0cde947489f36d35d9bfcc8ff6aa93`. Su preparación se registra en
-[BUS-17](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-17).
-Los metadatos de backend y frontend identifican la versión objetivo; su actualización
-no acredita publicación, aprobación ni despliegue.
+La rama `hotfix/BUS-19-migraciones-1.2.1` nace de `main` en
+`db015d28079c6a166c0cc80a19a9daec671b4eb4` (entrega 1.2.0).
+El cambio de emergencia se registra en
+[BUS-19](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-19).
 
-Antes de publicar:
-
-1. Validar backend, frontend, compilación, migraciones y concurrencia MySQL sobre
-   el SHA final de la candidata; registrar evidencias en BUS-17.
-2. Revisar las [notas de versión](CHANGELOG.md), el plan de implementación y la
-   reversión en el control de cambios. Los reportes históricos no validan esta candidata.
-3. Solicitar un PR de `release/1.1.0` a `main`, con los dos revisores requeridos y
-   autorización del cambio antes de integrar.
-4. Crear el tag `v1.1.0` sobre el commit aprobado en `main` y publicar sus notas.
-5. Reintegrar los ajustes de `release/1.1.0` en `develop` mediante PR antes de
-   preparar `release/1.2.0` desde el `develop` actualizado.
+Corrige el arranque de bases que conservan las revisiones históricas de jornadas
+`b10000000004` / `b10000000005`. No es necesario borrar el volumen ni usar `stamp`.
+Consultar el [procedimiento del hotfix](docs/control-cambios/hotfix-1.2.1.md)
+antes de actualizar una base existente. La versión 1.2.1 está en preparación;
+requiere autorización, dos revisiones y PR hacia `main` y `develop` antes de publicar.
 
 ## Ejecución con Docker
 
@@ -42,6 +35,14 @@ El backend aplica las migraciones al iniciar. Para crear la primera cuenta:
 ```sh
 docker compose exec backend python -m app.db.bootstrap --nombre "Administrador" --correo admin@example.com --cedula CEDULA_VALIDA --rol admin
 ```
+
+Para usar una base de pruebas nueva conservando el volumen anterior, configure
+en su `.env` local `COMPOSE_FILE=compose.yaml:compose.test.yaml` y
+`TEST_DB_VOLUME_NAME=pasajes_pruebas_db_data`, y ejecute de nuevo
+`docker compose up --build -d --wait`. Use un nombre de volumen diferente para
+otra base vacía. Las credenciales de `.env` se aplican al inicializar cada volumen;
+no cambian las contraseñas de una base existente. No elimine el volumen anterior
+para alternar entre entornos. Consulte el [procedimiento del hotfix](docs/control-cambios/hotfix-1.2.1.md).
 
 La contraseña se solicita sin mostrarla. No se crean cuentas ni claves automáticamente. Para probar todos los roles con
 compras precargadas, siga la [carga opcional de demostración](docs/datos-demo.md).
@@ -144,7 +145,7 @@ de aprobar. No existe consulta automática al Registro Civil o a la ANT.
 - [Guion de defensa](docs/informe/defensa.md).
 - [Contribución y Gitflow](CONTRIBUTING.md).
 
-La publicación de `1.2.0` requiere validar el dominio HTTPS, datos operativos,
+La publicación de `1.2.1` requiere validar el dominio HTTPS, datos operativos,
 resoluciones, tarifas y evidencia de aceptación del equipo. Esta preparación no
 acredita despliegue productivo ni decisiones de aprobación en Jira/GitHub.
 

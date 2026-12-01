@@ -1,0 +1,5 @@
+# Usar junto a compose.yaml exclusivamente para pruebas con un volumen propio.
+# El volumen anterior permanece intacto: no ejecutar down -v para alternarlos.
+volumes:
+  db_data:
+    name: ${TEST_DB_VOLUME_NAME:?Define TEST_DB_VOLUME_NAME con un volumen exclusivo de pruebas}
