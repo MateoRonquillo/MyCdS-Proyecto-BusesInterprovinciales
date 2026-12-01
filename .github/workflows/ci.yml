@@ -19,6 +19,7 @@ on:
       - develop
       - main
       - "release/**"
+      - "hotfix/**"
     paths:
       - "backend/**"
       - "frontend/**"
@@ -131,6 +132,7 @@ jobs:
       DATABASE_URL: mysql+pymysql://root:ci-only-password@127.0.0.1:3306/pasajes_integration_test
       TEST_DATABASE_URL: mysql+pymysql://root:ci-only-password@127.0.0.1:3306/pasajes_integration_test
       MIGRATION_TEST_DATABASE_URL: mysql+pymysql://root:ci-only-password@127.0.0.1:3306/pasajes_migration_test
+      TZ: America/Guayaquil
     defaults:
       run:
         working-directory: backend
@@ -143,9 +145,13 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r requirements.txt
       - name: Crear bases desechables
-        run: python -c "import pymysql; c=pymysql.connect(host='127.0.0.1',user='root',password='ci-only-password'); cur=c.cursor(); cur.execute('CREATE DATABASE pasajes_integration_test'); cur.execute('CREATE DATABASE pasajes_migration_test'); c.close()"
+        run: python -c "import pymysql; c=pymysql.connect(host='127.0.0.1',user='root',password='ci-only-password'); cur=c.cursor(); cur.execute('CREATE DATABASE pasajes_integration_test'); cur.execute('CREATE DATABASE pasajes_migration_test'); cur.execute('CREATE DATABASE pasajes_legacy_migration_test'); c.close()"
       - name: Probar migración con datos heredados
         run: python ../scripts/verificar_migracion.py
+      - name: Probar revisiones históricas y actualizaciones de migración
+        run: python -m pytest tests/test_migraciones.py -v --junitxml=reports/migraciones.xml
+        env:
+          MIGRATION_TEST_DATABASE_URL: mysql+pymysql://root:ci-only-password@127.0.0.1:3306/pasajes_legacy_migration_test
       - name: Migrar base de integración
         run: alembic upgrade head && alembic check
       - name: Probar operación y concurrencia en MySQL
@@ -154,5 +160,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: resultados-mysql
-          path: backend/reports/mysql.xml
+          path: |
+            backend/reports/mysql.xml
+            backend/reports/migraciones.xml
           if-no-files-found: warn

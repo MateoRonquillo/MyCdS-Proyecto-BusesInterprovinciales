@@ -25,7 +25,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         title="Gestion de Pasajes Ecuador API",
         description="API para la gestion de pasajes en Ecuador.",
-        version="1.0.0-rc.1",
+        version="1.2.1",
     )
     application.add_middleware(
         CORSMiddleware,

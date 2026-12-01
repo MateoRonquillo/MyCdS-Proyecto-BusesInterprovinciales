@@ -1,6 +1,6 @@
 """Asignación de chofer por jornada."""
 from alembic import op
-import sqlalchemy as sa
+from app.db.migration_compat import ensure_jornada_assignment
 
 revision = 'b10000000020'
 down_revision = 'b10000000019'
@@ -9,9 +9,7 @@ depends_on = None
 
 
 def upgrade():
-    op.add_column('jornadas', sa.Column('chofer_id', sa.Integer(), nullable=True))
-    op.create_unique_constraint('uq_jornada_chofer', 'jornadas', ['chofer_id', 'fecha'])
-    op.create_foreign_key('fk_jornada_chofer', 'jornadas', 'usuarios', ['chofer_id'], ['id'])
+    ensure_jornada_assignment('chofer')
 
 
 def downgrade():

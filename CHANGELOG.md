@@ -1,5 +1,33 @@
 # Registro de cambios
 
+## 1.2.1 — en preparación, sin publicar
+
+Control de cambios: [BUS-19](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-19).
+Base: `main` en `db015d28079c6a166c0cc80a19a9daec671b4eb4` (1.2.0).
+
+- Recupera los identificadores históricos de jornadas 04/05 mediante una rama de compatibilidad y fusión Alembic.
+- Reconcilia columnas y restricciones existentes sin duplicarlas ni borrar asignaciones.
+- Añade regresiones MySQL desde base vacía, revisiones históricas y esquema 1.2.0.
+- Ejecuta CI en ramas hotfix y registra los informes de migración.
+- Corrige los metadatos que quedaron en 1.1.0 tras la integración de 1.2.0 y los unifica en 1.2.1, sin cambiar dependencias.
+
+Ver [procedimiento, evidencias y reversión](docs/control-cambios/hotfix-1.2.1.md).
+
+## 1.1.0 — en preparación, sin publicar
+
+Base: `8d44d3d44c0cde947489f36d35d9bfcc8ff6aa93`, en `release/1.1.0`.
+Control de cambios: [BUS-17](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-17).
+
+### Preparación
+
+- Unificar en `1.1.0` los metadatos de la API, el paquete frontend y su lockfile,
+  conservando las versiones de las dependencias.
+- Documentar la base y el flujo de validación, revisión, autorización, publicación
+  y reintegración a `develop` en el README.
+
+Validación de la candidata, aprobación, PR, tag y despliegue pendientes.
+Esta entrada no incorpora los cambios posteriores de `develop` destinados a `1.2.0`.
+
 ## 1.0.0-rc.1 — candidata local, sin publicar
 
 ### Funciones
