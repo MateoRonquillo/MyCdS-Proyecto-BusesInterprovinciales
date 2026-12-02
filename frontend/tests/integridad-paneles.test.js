@@ -164,3 +164,32 @@ it('diseña y renderiza la distribución visual de asientos en EditorDistribucio
  expect(w.text()).toContain('Conductor')
  expect(w.text()).toContain('Baño')
 })
+
+it('consulta el intervalo elegido al mostrar la hoja de trabajo',async()=>{
+ const {pinia}=usuario('cooperativa'),router=crearRouter(createMemoryHistory())
+ request.mockImplementation(async path=>path==='/panel/opciones'?{buses:[],rutas:[],frecuencias:[]}:path==='/ubicaciones'?{provincias:[]}:[])
+ await router.push('/operacion?seccion=jornadas')
+ const w=montar(Operacion,pinia,router);await flushPromises()
+ const inicio=w.get('input[type=date]').element.value
+ expect(request).toHaveBeenCalledWith(`/jornadas?fecha=${inicio}&dias=7`)
+ const selector=w.findAll('select').find(s=>s.text().includes('14 días'))
+ await selector.setValue('2');await flushPromises()
+ expect(request).toHaveBeenCalledWith(`/jornadas?fecha=${inicio}&dias=2`)
+ expect(w.get('h1').text()).toBe('Hoja de trabajo')
+})
+
+it('permite asignar a un bus la frecuencia de regreso de su mismo grupo',async()=>{
+ const {pinia}=usuario('cooperativa'),router=crearRouter(createMemoryHistory())
+ const opciones={buses:[{id:1,nombre:'B01',grupo_id:9,cooperativa_id:1},{id:2,nombre:'B02',grupo_id:9,cooperativa_id:1}],
+  rutas:[{id:1,nombre:'Ambato → Quito'},{id:2,nombre:'Quito → Ambato'}],
+  frecuencias:[{id:1,bus_id:1,grupo_id:9,ruta_id:1,hora_salida:'08:00'},
+   {id:2,bus_id:2,grupo_id:9,ruta_id:2,hora_salida:'09:00'},
+   {id:3,bus_id:3,grupo_id:10,ruta_id:1,hora_salida:'12:00'}]}
+ request.mockImplementation(async path=>path==='/panel/opciones'?opciones:path==='/ubicaciones'?{provincias:[]}:[])
+ await router.push('/operacion?seccion=jornadas')
+ const w=montar(Operacion,pinia,router);await flushPromises()
+ await w.findAll('button').find(b=>b.text().includes('Nuevo registro')).trigger('click')
+ await w.get('select[id$="-bus_id"]').setValue('1')
+ const frecuencias=w.get('select[id$="-frecuencia_id"]').findAll('option').map(o=>o.element.value)
+ expect(frecuencias).toContain('1');expect(frecuencias).toContain('2');expect(frecuencias).not.toContain('3')
+})
