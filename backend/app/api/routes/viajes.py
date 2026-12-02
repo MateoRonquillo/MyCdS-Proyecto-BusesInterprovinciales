@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.services.operacion import hoy, puntos_ruta, bus_disponible, ocupa_asiento
-from app.models.core_models import Bus, Cooperativa, Frecuencia, Reserva, Ruta
+from app.models.core_models import Bus, Cooperativa, Frecuencia, Reserva, Ruta, PromocionRuta
 from app.schemas.viajes import CooperativaViaje, ViajeResponse, ViajesResponse
 
 router = APIRouter(prefix="/viajes", tags=["viajes"])
@@ -46,6 +46,8 @@ def search_trips(
         .join(Cooperativa, Cooperativa.id == Bus.cooperativa_id)
         .where(Frecuencia.activo.is_(True), or_(Bus.activo.is_(True), Frecuencia.grupo_id.is_not(None)), Cooperativa.activo.is_(True))
         .order_by(Frecuencia.hora_salida)).all()
+    patrocinadas = set(db.execute(select(PromocionRuta.ruta_id, PromocionRuta.cooperativa_id).where(
+        PromocionRuta.estado == "APROBADA", PromocionRuta.desde <= hoy(), PromocionRuta.hasta >= hoy())))
     items = []
     for frecuencia, bus, coop in filas:
         ruta = rutas.get(frecuencia.ruta_id)
@@ -92,7 +94,7 @@ def search_trips(
         salida = datetime.combine(fecha, frecuencia.hora_salida) + timedelta(minutes=puntos[desde][1])
         llegada = datetime.combine(fecha, frecuencia.hora_salida) + timedelta(minutes=puntos[hasta][1])
         items.append(ViajeResponse(
-            id=frecuencia.id, cooperativa=CooperativaViaje(id=coop.id, nombre=coop.nombre,
+            id=frecuencia.id, patrocinado=(ruta.id, coop.id) in patrocinadas, cooperativa=CooperativaViaje(id=coop.id, nombre=coop.nombre,
                 color_principal=coop.color_principal, logo_url=coop.logo_url, telefono=coop.telefono,
                 sitio_web=coop.sitio_web),
             origen=puntos[desde][0], destino=puntos[hasta][0], fecha=fecha,
@@ -109,4 +111,5 @@ def search_trips(
             paradas=[{"ciudad": punto[0], "hora": (datetime.combine(fecha, frecuencia.hora_salida) +
                      timedelta(minutes=punto[1])).strftime("%H:%M")} for punto in puntos[desde + 1:hasta]],
         ))
+    items.sort(key=lambda viaje: not viaje.patrocinado)
     return ViajesResponse(items=items, total=len(items))

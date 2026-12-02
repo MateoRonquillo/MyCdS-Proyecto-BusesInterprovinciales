@@ -155,7 +155,7 @@ jobs:
       - name: Migrar base de integración
         run: alembic upgrade head && alembic check
       - name: Probar operación y concurrencia en MySQL
-        run: python -m pytest tests/test_release.py tests/test_paneles.py -v --junitxml=reports/mysql.xml
+        run: python -m pytest tests/test_release.py tests/test_paneles.py tests/test_venta_ruta.py -v --junitxml=reports/mysql.xml
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

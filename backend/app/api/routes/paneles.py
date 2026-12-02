@@ -14,9 +14,10 @@ from app.api.dependencies import require_roles
 from app.core.roles import Role, normalize_role
 from app.db.database import get_db
 from app.models.core_models import (Usuario, Cooperativa, Bus, Ruta, Frecuencia, Jornada,
-    Reserva, Pago, PagoEstadoHistorial, Boleto, Abordaje, VentaPresencial, CorreoBoleto)
+    Reserva, Pago, PagoEstadoHistorial, Boleto, Abordaje, VentaPresencial, CorreoBoleto,
+    GrupoBus, PlantillaBus, ModeloBus)
 from app.schemas.reservas import ReservaCreate
-from app.services.operacion import hoy, tramo, puntos_ruta, bus_disponible, cedula_valida, sincronizar_ocupacion, notificar, liberar_plazos_vencidos, ocupa_asiento
+from app.services.operacion import hoy, tramo, puntos_ruta, bus_disponible, cedula_valida, sincronizar_ocupacion, notificar, liberar_plazos_vencidos, ocupa_asiento, frecuencias_en_orden, asignacion_tripulante, rutas_de_cooperativa
 from app.services.correo_boletos import direccion_correo, encolar_boleto
 from app.services.tarifas import calcular_pasajero, TipoPasajero
 
@@ -43,6 +44,22 @@ def opciones_panel(db: Session = Depends(get_db), user: Usuario = Depends(requir
     if user.cooperativa_id:
         coops.add(user.cooperativa_id)
     todas = normalize_role(user.rol) in {'admin', 'oficinista'}
+    gestor = normalize_role(user.rol) in {Role.ADMINISTRADOR, Role.USUARIO_COOPERATIVA}
+    frecuencias = list(db.scalars(select(Frecuencia).where(Frecuencia.bus_id.in_(ids))))
+    circuitos = []
+    if gestor:
+        for grupo_id in sorted({f.grupo_id for f in frecuencias if f.grupo_id}):
+            circuitos.append({'grupo_id': grupo_id, 'pares': [
+                {'ida_id': ida.id, 'vuelta_id': vuelta.id if vuelta else None}
+                for ida, vuelta in frecuencias_en_orden(db, grupo_id)]})
+    def catalogo_flota(modelo):
+        if not gestor:
+            return []
+        consulta = select(modelo).order_by(modelo.id)
+        if modelo in (GrupoBus, PlantillaBus) and normalize_role(user.rol) != Role.ADMINISTRADOR:
+            consulta = consulta.where(modelo.cooperativa_id == (user.cooperativa_id or -1))
+        return [{columna.name: getattr(obj, columna.name) for columna in modelo.__table__.columns}
+                for obj in db.scalars(consulta)]
     tripulantes = {Role.CHOFER: [], Role.AYUDANTE: []}
     if normalize_role(user.rol) in {Role.ADMINISTRADOR, Role.USUARIO_COOPERATIVA}:
         query = select(Usuario).where(Usuario.rol.in_(tripulantes), Usuario.activo.is_(True))
@@ -54,11 +71,20 @@ def opciones_panel(db: Session = Depends(get_db), user: Usuario = Depends(requir
     return {
         'choferes': tripulantes[Role.CHOFER],
         'ayudantes': tripulantes[Role.AYUDANTE],
+        'tripulacion': [{**persona, 'rol': rol} for rol, personas in tripulantes.items() for persona in personas],
+        'grupos': catalogo_flota(GrupoBus),
+        'plantillas': catalogo_flota(PlantillaBus),
+        'modelos': catalogo_flota(ModeloBus),
+        'circuitos': circuitos,
         'cooperativas': [{'id': c.id, 'nombre': c.nombre} for c in db.scalars(select(Cooperativa).where(True if todas else Cooperativa.id.in_(coops)))],
-        'buses': [{'id': b.id, 'nombre': f'{b.numero_disco} · {b.placa}', 'cooperativa_id': b.cooperativa_id} for b in buses],
-        'rutas': [{'id': r.id, 'nombre': f'{r.origen} → {r.destino}'} for r in db.scalars(select(Ruta))],
-        'frecuencias': [{'id': f.id, 'bus_id': f.bus_id, 'ruta_id': f.ruta_id, 'hora_salida': f.hora_salida}
-            for f in db.scalars(select(Frecuencia).where(Frecuencia.bus_id.in_(ids)))],
+        'buses': [{'id': b.id, 'nombre': f'{b.numero_disco} · {b.placa}', 'cooperativa_id': b.cooperativa_id,
+                   'grupo_id': b.grupo_id, 'plantilla_id': b.plantilla_id, 'activo': b.activo} for b in buses],
+        'rutas': [{'id': r.id, 'nombre': f'{r.origen} → {r.destino}', 'cooperativa_id': r.cooperativa_id,
+                   'activo': r.activo} for r in db.scalars(select(Ruta).where(True if todas else rutas_de_cooperativa(user.cooperativa_id)))],
+        'frecuencias': [{'id': f.id, 'bus_id': f.bus_id, 'ruta_id': f.ruta_id, 'hora_salida': f.hora_salida,
+                         'grupo_id': f.grupo_id, 'fecha_inicio': f.fecha_inicio, 'activo': f.activo,
+                         'precio': f.precio, 'resolucion_ant': f.resolucion_ant}
+            for f in frecuencias],
     }
 
 
@@ -97,21 +123,24 @@ def resumen_panel(fecha: date | None = None, db: Session = Depends(get_db), user
 @router.get('/panel/mis-salidas')
 def mis_salidas(fecha: date, db: Session = Depends(get_db),
                 user: Usuario = Depends(require_roles(Role.CHOFER, Role.AYUDANTE))):
-    asignacion = Jornada.chofer_id if normalize_role(user.rol) == Role.CHOFER else Jornada.ayudante_id
-    return list(db.scalars(
-        select(Frecuencia.id).join(Jornada, Jornada.frecuencia_id == Frecuencia.id)
-        .join(Bus, Bus.id == Frecuencia.bus_id)
-        .where(asignacion == user.id, Jornada.fecha == fecha,
-               Jornada.bus_id == Frecuencia.bus_id, Frecuencia.activo.is_(True),
-               Bus.cooperativa_id == user.cooperativa_id)
-    ))
+    frecuencias = db.scalars(select(Frecuencia).where(Frecuencia.activo.is_(True)).order_by(Frecuencia.id))
+    ids = []
+    for frecuencia in frecuencias:
+        try:
+            salida_del_personal(db, frecuencia, fecha, user, datetime.combine(fecha, datetime.min.time()))
+        except HTTPException:
+            continue
+        ids.append(frecuencia.id)
+    return ids
 
 
 @router.get('/panel/manifiesto')
 def manifiesto(fecha: date | None = None, frecuencia_id: int | None = Query(None, gt=0),
     db: Session = Depends(get_db), user: Usuario = Depends(require_roles(Role.ADMINISTRADOR, Role.OFICINISTA, Role.CHOFER, Role.AYUDANTE))):
     fecha = fecha or hoy()
-    ids = [b.id for b in buses_visibles(db, user)]
+    personal = normalize_role(user.rol) in {Role.CHOFER, Role.AYUDANTE}
+    ids = (list(db.scalars(select(Bus.id).where(Bus.cooperativa_id == (user.cooperativa_id or -1))))
+           if personal else [b.id for b in buses_visibles(db, user)])
     query = (select(Reserva, Frecuencia, Bus, Ruta, Abordaje.creado_en)
         .join(Frecuencia, Frecuencia.id == Reserva.frecuencia_id)
         .join(Bus, Bus.id == func.coalesce(Reserva.bus_asignado_id, Frecuencia.bus_id))
@@ -124,6 +153,10 @@ def manifiesto(fecha: date | None = None, frecuencia_id: int | None = Query(None
         query = query.where(Reserva.frecuencia_id == frecuencia_id)
     items = []
     for r, f, b, ruta, acceso in db.execute(query):
+        if personal:
+            asignado, jornada = asignacion_tripulante(db, b, f.id, fecha, normalize_role(user.rol))
+            if (jornada and asignado != user.id) or (not jornada and asignado not in {None, user.id}):
+                continue
         puntos = puntos_ruta(db, ruta)
         items.append({'reserva_id': r.id, 'frecuencia_id': f.id, 'pasajero': r.pasajero_nombre,
             'cedula': r.pasajero_cedula, 'asiento': r.asiento, 'tipo_pasajero': r.tipo_pasajero,
@@ -171,15 +204,16 @@ def hora_operativa():
     return datetime.now(ZoneInfo("America/Guayaquil")).replace(tzinfo=None)
 
 
-def salida_del_chofer(db, frecuencia, fecha, user, ahora, bloquear=False):
+def salida_del_personal(db, frecuencia, fecha, user, ahora, bloquear=False):
     if not frecuencia or not frecuencia.activo:
         raise HTTPException(404, "Frecuencia no disponible.")
     if fecha != ahora.date():
         raise HTTPException(409, "Solo puedes vender boletos para tus salidas de hoy.")
     puntos, _ = tramo(db, frecuencia)
     bus = bus_disponible(db, frecuencia, fecha, bloquear=bloquear)
-    if bus.chofer_id != user.id or bus.cooperativa_id != user.cooperativa_id:
-        raise HTTPException(403, "La salida corresponde a otro chofer.")
+    asignado, _ = asignacion_tripulante(db, bus, frecuencia.id, fecha, normalize_role(user.rol), bloquear)
+    if not user.cooperativa_id or bus.cooperativa_id != user.cooperativa_id or asignado != user.id:
+        raise HTTPException(403, "La salida no está asignada a tu cuenta.")
     salida = datetime.combine(fecha, frecuencia.hora_salida)
     minutos = (ahora - salida).total_seconds() / 60
     if minutos < 0:
@@ -191,7 +225,7 @@ def salida_del_chofer(db, frecuencia, fecha, user, ahora, bloquear=False):
 
 
 @router.get('/ventas/en-ruta')
-def salidas_en_ruta(db: Session = Depends(get_db), user: Usuario = Depends(require_roles(Role.CHOFER))):
+def salidas_en_ruta(db: Session = Depends(get_db), user: Usuario = Depends(require_roles(Role.CHOFER, Role.AYUDANTE))):
     ahora = hora_operativa()
     fecha = ahora.date()
     frecuencias = list(db.scalars(select(Frecuencia).join(Bus, Bus.id == Frecuencia.bus_id)
@@ -200,7 +234,7 @@ def salidas_en_ruta(db: Session = Depends(get_db), user: Usuario = Depends(requi
     salidas = []
     for frecuencia in frecuencias:
         try:
-            bus, puntos, actual, estado = salida_del_chofer(db, frecuencia, fecha, user, ahora)
+            bus, puntos, actual, estado = salida_del_personal(db, frecuencia, fecha, user, ahora)
         except HTTPException:
             continue
         salidas.append({"frecuencia_id": frecuencia.id, "fecha_viaje": fecha, "disco": bus.numero_disco,
@@ -299,7 +333,7 @@ def registrar_venta(payload, response, db, user, en_ruta=False, tarifa_completa=
 
 @router.post('/ventas/en-ruta', status_code=201)
 def vender_en_ruta(datos: VentaEnRuta, response: Response, db: Session = Depends(get_db),
-                   user: Usuario = Depends(require_roles(Role.CHOFER))):
+                   user: Usuario = Depends(require_roles(Role.CHOFER, Role.AYUDANTE))):
     claves = [f"{datos.clave_operacion}-{n}" for n in range(1, len(datos.pasajeros) + 1)]
     frecuencia = db.scalar(select(Frecuencia).where(Frecuencia.id == datos.frecuencia_id).with_for_update())
     existentes = {v.clave: v for v in db.scalars(select(VentaPresencial).where(
@@ -310,7 +344,9 @@ def vender_en_ruta(datos: VentaEnRuta, response: Response, db: Session = Depends
     if existentes:
         asientos = [db.get(Reserva, existentes[k].reserva_id).asiento for k in claves]
     else:
-        bus, puntos, actual, _ = salida_del_chofer(db, frecuencia, datos.fecha_viaje, user, hora_operativa(), bloquear=True)
+        bus, puntos, actual, estado = salida_del_personal(db, frecuencia, datos.fecha_viaje, user, hora_operativa(), bloquear=True)
+        if estado == "FINALIZADA":
+            raise HTTPException(409, "La salida ya finalizó; actualiza tus salidas.")
         if not actual <= datos.origen_orden < datos.destino_orden < len(puntos):
             raise HTTPException(422, "Selecciona un tramo a partir de la parada actual.")
         liberar_plazos_vencidos(db, frecuencia.id, datos.fecha_viaje)

@@ -11,11 +11,10 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session, defer
 
 from app.api.dependencies import require_roles
-from app.api.routes.destinos import id_imagen_localidad, normalizar, ubicaciones
 from app.api.routes.gestion import GESTORES, guardar
 from app.core.roles import Role, normalize_role
 from app.db.database import get_db
-from app.models.core_models import Bus, Configuracion, Cooperativa, Frecuencia, ImagenCiudad, PromocionRuta, Ruta, Usuario
+from app.models.core_models import Bus, Configuracion, Cooperativa, Frecuencia, PromocionRuta, Ruta, Usuario
 from app.schemas.gestion import Entrada
 from app.services.comprobantes import validar_comprobante
 from app.services.operacion import hoy
@@ -45,15 +44,16 @@ class RevisionPromocion(Entrada):
 
 class PublicacionPromocion(Entrada):
     cooperativa_id: int = Field(gt=0)
-    ruta_id: int = Field(gt=0)
+    ruta_ids: list[int] = Field(min_length=1, max_length=100)
     desde: date
     hasta: date
-    imagen: str = Field(max_length=666_691)
 
-    @field_validator("imagen")
+    @field_validator("ruta_ids")
     @classmethod
-    def validar_imagen(cls, valor):
-        return validar_comprobante(valor, max_bytes=500_000)
+    def rutas_validas(cls, ids):
+        if any(i <= 0 for i in ids) or len(set(ids)) != len(ids):
+            raise ValueError("Selecciona rutas válidas, sin repetir.")
+        return ids
 
 
 class CondicionesPromocion(Entrada):
@@ -76,7 +76,7 @@ def ruta_operada(ruta, cooperativa):
 
 def datos_promocion(p, nombre, origen, destino):
     return {
-        "id": p.id, "ruta_id": p.ruta_id, "cooperativa": nombre, "origen": origen, "destino": destino,
+        "id": p.id, "cooperativa_id": p.cooperativa_id, "ruta_id": p.ruta_id, "cooperativa": nombre, "origen": origen, "destino": destino,
         "desde": p.desde, "hasta": p.hasta, "monto": p.monto, "referencia": p.referencia,
         "estado": p.estado, "motivo": p.motivo, "creado_en": p.creado_en, "revisado_en": p.revisado_en,
     }
@@ -135,16 +135,33 @@ def publicar_promocion(payload: PublicacionPromocion, db: Session = Depends(get_
                       user: Usuario = Depends(require_roles(Role.ADMINISTRADOR))):
     if payload.desde < hoy() or not 1 <= (payload.hasta - payload.desde).days + 1 <= 30:
         raise HTTPException(422, "Selecciona de 1 a 30 días a partir de hoy.")
-    ruta = db.get(Ruta, payload.ruta_id)
-    coop = db.get(Cooperativa, payload.cooperativa_id)
-    if not ruta or not ruta.activo or not coop or not coop.activo or not db.scalar(select(ruta_operada(ruta.id, coop.id))):
-        raise HTTPException(422, "Selecciona una ruta con frecuencias activas de la cooperativa.")
-    promocion = PromocionRuta(**payload.model_dump(), monto=0, comprobante="", estado="APROBADA",
-                             referencia=f"PUBLICACION-{secrets.token_hex(10)}",
-                             revisado_por_id=user.id, revisado_en=datetime.now(timezone.utc))
-    db.add(promocion)
+    coop = db.scalar(select(Cooperativa).where(Cooperativa.id == payload.cooperativa_id).with_for_update())
+    if not coop or not coop.activo:
+        raise HTTPException(422, "Selecciona una cooperativa activa.")
+    rutas = []
+    for ruta_id in payload.ruta_ids:
+        ruta = db.get(Ruta, ruta_id)
+        if not ruta or not ruta.activo or not db.scalar(select(ruta_operada(ruta.id, coop.id))):
+            raise HTTPException(422, "Todas las rutas deben tener frecuencias activas de la cooperativa seleccionada.")
+        rutas.append(ruta)
+    # Validar el lote completo antes de escribir: nunca publicar solo algunas rutas.
+    referencia = f"PROMOCION-{secrets.token_hex(10)}"
+    creadas = []
+    for ruta in rutas:
+        promocion = db.scalar(select(PromocionRuta).where(
+            PromocionRuta.cooperativa_id == coop.id, PromocionRuta.ruta_id == ruta.id,
+            PromocionRuta.desde == payload.desde, PromocionRuta.hasta == payload.hasta,
+            PromocionRuta.estado == "APROBADA"))
+        if promocion is None:
+            promocion = PromocionRuta(cooperativa_id=coop.id, ruta_id=ruta.id,
+                desde=payload.desde, hasta=payload.hasta, monto=0, comprobante="", estado="APROBADA",
+                referencia=f"{referencia}-{ruta.id}", revisado_por_id=user.id,
+                revisado_en=datetime.now(timezone.utc))
+            db.add(promocion)
+        creadas.append((promocion, ruta))
     guardar(db)
-    return datos_promocion(promocion, coop.nombre, ruta.origen, ruta.destino)
+    return {"cooperativa_id": coop.id, "cooperativa": coop.nombre,
+            "rutas": [datos_promocion(p, coop.nombre, r.origen, r.destino) for p, r in creadas]}
 
 
 def promociones_vigentes():
@@ -232,38 +249,7 @@ def revisar_promocion(
     return datos_promocion(promocion, cooperativa.nombre, ruta.origen, ruta.destino)
 
 
-@router.get("/rutas-destacadas")
-def rutas_destacadas(db: Session = Depends(get_db)):
-    consulta = (
-        select(Ruta.origen, Ruta.destino, Cooperativa.id.label("cooperativa_id"), Cooperativa.nombre.label("cooperativa"),
-               PromocionRuta.id.label("promocion_id"), PromocionRuta.imagen.is_not(None).label("tiene_imagen"),
-               PromocionRuta.monto)
-        .select_from(PromocionRuta).join(Ruta, PromocionRuta.ruta_id == Ruta.id)
-        .join(Cooperativa, PromocionRuta.cooperativa_id == Cooperativa.id)
-        .where(*promociones_vigentes()).order_by(PromocionRuta.id.desc())
-    )
-    destacadas, vistas = [], set()
-    for fila in db.execute(consulta).mappings():
-        clave = (fila["cooperativa_id"], fila["origen"], fila["destino"])
-        if clave in vistas:
-            continue
-        vistas.add(clave)
-        ruta = {k: fila[k] for k in ("origen", "destino", "cooperativa_id", "cooperativa")}
-        if fila["tiene_imagen"]:
-            ruta["imagen_promocion_id"] = fila["promocion_id"]
-        if fila["monto"] == 0:
-            ruta["publicacion_directa"] = True
-        destacadas.append(ruta)
-        if len(destacadas) == 6:
-            break
-    if destacadas:
-        imagenes = set(db.scalars(select(ImagenCiudad.ciudad_id)))
-        if imagenes:
-            localidades = {normalizar(nombre): id_imagen_localidad(provincia, ciudad)
-                           for provincia in ubicaciones(db)["provincias"] for ciudad in provincia["ciudades"]
-                           for nombre in [ciudad["valor"], ciudad["nombre"], *ciudad["alias"]]}
-            for ruta in destacadas:
-                ciudad_id = localidades.get(normalizar(ruta["destino"]))
-                if ciudad_id in imagenes:
-                    ruta["imagen_ciudad_id"] = ciudad_id
-    return destacadas
+@router.get("/rutas-destacadas", deprecated=True)
+def rutas_destacadas():
+    """Compatibilidad con clientes anteriores: las promociones ya no ocupan portada."""
+    return []
