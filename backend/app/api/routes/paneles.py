@@ -14,9 +14,10 @@ from app.api.dependencies import require_roles
 from app.core.roles import Role, normalize_role
 from app.db.database import get_db
 from app.models.core_models import (Usuario, Cooperativa, Bus, Ruta, Frecuencia, Jornada,
-    Reserva, Pago, PagoEstadoHistorial, Boleto, Abordaje, VentaPresencial, CorreoBoleto)
+    Reserva, Pago, PagoEstadoHistorial, Boleto, Abordaje, VentaPresencial, CorreoBoleto,
+    GrupoBus, PlantillaBus, ModeloBus)
 from app.schemas.reservas import ReservaCreate
-from app.services.operacion import hoy, tramo, puntos_ruta, bus_disponible, cedula_valida, sincronizar_ocupacion, notificar, liberar_plazos_vencidos, ocupa_asiento
+from app.services.operacion import hoy, tramo, puntos_ruta, bus_disponible, cedula_valida, sincronizar_ocupacion, notificar, liberar_plazos_vencidos, ocupa_asiento, frecuencias_en_orden
 from app.services.correo_boletos import direccion_correo, encolar_boleto
 from app.services.tarifas import calcular_pasajero, TipoPasajero
 
@@ -43,6 +44,22 @@ def opciones_panel(db: Session = Depends(get_db), user: Usuario = Depends(requir
     if user.cooperativa_id:
         coops.add(user.cooperativa_id)
     todas = normalize_role(user.rol) in {'admin', 'oficinista'}
+    gestor = normalize_role(user.rol) in {Role.ADMINISTRADOR, Role.USUARIO_COOPERATIVA}
+    frecuencias = list(db.scalars(select(Frecuencia).where(Frecuencia.bus_id.in_(ids))))
+    circuitos = []
+    if gestor:
+        for grupo_id in sorted({f.grupo_id for f in frecuencias if f.grupo_id}):
+            circuitos.append({'grupo_id': grupo_id, 'pares': [
+                {'ida_id': ida.id, 'vuelta_id': vuelta.id if vuelta else None}
+                for ida, vuelta in frecuencias_en_orden(db, grupo_id)]})
+    def catalogo_flota(modelo):
+        if not gestor:
+            return []
+        consulta = select(modelo).order_by(modelo.id)
+        if modelo in (GrupoBus, PlantillaBus) and normalize_role(user.rol) != Role.ADMINISTRADOR:
+            consulta = consulta.where(modelo.cooperativa_id == (user.cooperativa_id or -1))
+        return [{columna.name: getattr(obj, columna.name) for columna in modelo.__table__.columns}
+                for obj in db.scalars(consulta)]
     tripulantes = {Role.CHOFER: [], Role.AYUDANTE: []}
     if normalize_role(user.rol) in {Role.ADMINISTRADOR, Role.USUARIO_COOPERATIVA}:
         query = select(Usuario).where(Usuario.rol.in_(tripulantes), Usuario.activo.is_(True))
@@ -54,11 +71,20 @@ def opciones_panel(db: Session = Depends(get_db), user: Usuario = Depends(requir
     return {
         'choferes': tripulantes[Role.CHOFER],
         'ayudantes': tripulantes[Role.AYUDANTE],
+        'tripulacion': [{**persona, 'rol': rol} for rol, personas in tripulantes.items() for persona in personas],
+        'grupos': catalogo_flota(GrupoBus),
+        'plantillas': catalogo_flota(PlantillaBus),
+        'modelos': catalogo_flota(ModeloBus),
+        'circuitos': circuitos,
         'cooperativas': [{'id': c.id, 'nombre': c.nombre} for c in db.scalars(select(Cooperativa).where(True if todas else Cooperativa.id.in_(coops)))],
-        'buses': [{'id': b.id, 'nombre': f'{b.numero_disco} · {b.placa}', 'cooperativa_id': b.cooperativa_id} for b in buses],
-        'rutas': [{'id': r.id, 'nombre': f'{r.origen} → {r.destino}'} for r in db.scalars(select(Ruta))],
-        'frecuencias': [{'id': f.id, 'bus_id': f.bus_id, 'ruta_id': f.ruta_id, 'hora_salida': f.hora_salida}
-            for f in db.scalars(select(Frecuencia).where(Frecuencia.bus_id.in_(ids)))],
+        'buses': [{'id': b.id, 'nombre': f'{b.numero_disco} · {b.placa}', 'cooperativa_id': b.cooperativa_id,
+                   'grupo_id': b.grupo_id, 'plantilla_id': b.plantilla_id, 'activo': b.activo} for b in buses],
+        'rutas': [{'id': r.id, 'nombre': f'{r.origen} → {r.destino}', 'cooperativa_id': r.cooperativa_id,
+                   'activo': r.activo} for r in db.scalars(select(Ruta))],
+        'frecuencias': [{'id': f.id, 'bus_id': f.bus_id, 'ruta_id': f.ruta_id, 'hora_salida': f.hora_salida,
+                         'grupo_id': f.grupo_id, 'fecha_inicio': f.fecha_inicio, 'activo': f.activo,
+                         'precio': f.precio, 'resolucion_ant': f.resolucion_ant}
+            for f in frecuencias],
     }
 
 
