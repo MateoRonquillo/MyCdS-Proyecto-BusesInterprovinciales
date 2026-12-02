@@ -28,3 +28,8 @@ backend/reports/
 
 # Documentación local de preparación de release
 /docs/release/
+
+# Credenciales privadas locales
+secrets/
+compose.wallet.local.yaml
+compose.wallet.*.local.yaml
