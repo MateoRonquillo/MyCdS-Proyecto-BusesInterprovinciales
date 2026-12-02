@@ -519,7 +519,6 @@ function detalle(item){return tab.value==='buses'?`${nombreRelacion('cooperativa
 <div v-if="paginas>1" class="toolbar" style="margin-top:16px"><span class="small muted">Página {{ pagina }} de {{ paginas }}</span><div class="toolbar-controls"><button class="btn-secondary" :disabled="pagina===1" @click="pagina--">Anterior</button><button class="btn-secondary" :disabled="pagina===paginas" @click="pagina++">Siguiente</button></div></div>
 </template>
 </template>
-</template>
 <AppModal :abierto="modal" :titulo="tituloModal" :ocupado="ocupado||guardandoPlantilla||leyendoLogo" ancho @cerrar="modal=false">
 <form :novalidate="formularioCoop" @submit.prevent="enviarFormulario">
 <template v-if="formularioBus">
