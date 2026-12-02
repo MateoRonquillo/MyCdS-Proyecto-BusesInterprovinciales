@@ -1,0 +1,30 @@
+{
+  "fecha_local": "2026-12-02",
+  "entorno": "demo",
+  "rama": "feature/BUS-23-google-wallet",
+  "credencial_bus": "validada; clave privada excluida de evidencias",
+  "oauth": "autorizado",
+  "clase": {
+    "id": "3388000000023257307.boletos_bus_demo",
+    "emisor": "BusCompany",
+    "reviewStatus": "approved",
+    "logo": "logo de demo del codelab oficial de Google"
+  },
+  "prueba_real": {
+    "datos": "compra sintética en SQLite en memoria, sin base activa ni pasajeros reales",
+    "endpoint_status": 200,
+    "objeto_transporte": "creado y consultado por API de Google",
+    "estado_objeto": "active",
+    "QR": "presente",
+    "guardado_en_cuenta_cliente": "verificado: Detalles del pase en Google Wallet tras pulsar Agregar con la cuenta de prueba autorizada",
+    "abordaje_real": "pendiente"
+  },
+  "despliegue_localhost": "BUS-23 activo en localhost:8080; frontend y backend actualizados, base existente conservada",
+  "prueba_ui": {
+    "cuenta": "cliente demo sintético",
+    "boleto_seleccionado": 16,
+    "trayecto": "Ambato a Quito",
+    "resultado": "Boleto 000016 guardado en Google Wallet, con trayecto, fecha, pasajero, asiento 2, importe USD 2.50 y QR correctos",
+    "guardado_en_cuenta_cliente": "completado"
+  }
+}

@@ -78,6 +78,9 @@ confirmar a un pasajero tras verificar su identidad y boleto.
 
 ## Desarrollo y pruebas
 
+La integración opcional de boletos con Google Wallet se configura según
+[la guía de Google Wallet](docs/google-wallet.md).
+
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate

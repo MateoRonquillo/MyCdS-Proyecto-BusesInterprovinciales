@@ -1,0 +1,73 @@
+":
+    - button "BUS - Propuesta de cambio técnico Internal Submitted":
+      - generic: BUS - Propuesta de cambio técnico
+      - generic: Internal
+      - generic: Submitted
+    - button "Actions":
+      - generic: Actions
+    - button "Collapse form BUS - Propuesta de cambio técnico" [active]:
+      - generic: Collapse form BUS - Propuesta de cambio técnico
+    - paragraph: Complete este formulario para proponer, analizar y planificar cambios técnicos en el sistema de Buses Interprovinciales, considerando los componentes afectados, los riesgos, las pruebas y el plan de reversión.
+    - generic: Solicitud de origen
+    - generic: Indique el identificador de la solicitud relacionada, por ejemplo, BUS-15, si existe.
+    - generic: BUS-23
+    - text: Justificación técnica
+    - generic: "*"
+    - generic: Explique las razones técnicas que justifican el cambio propuesto.
+    - paragraph: Permitir que el cliente conserve su boleto confirmado en Google Wallet y presente su QR al abordar desde el teléfono.
+    - text: Componente afectado
+    - generic: "*"
+    - generic: Seleccione todos los componentes del sistema que podrían verse afectados por el cambio.
+    - generic: Frontend (Vue.js), Backend (FastAPI), API REST, Autenticación y seguridad, Docker y contenedores, Documentación
+    - text: Entorno afectado
+    - generic: "*"
+    - generic: Seleccione el entorno principal en el que se realizará o aplicará el cambio.
+    - generic: Desarrollo
+    - generic: Versión afectada
+    - generic: Indique la versión actual del software afectada por el cambio, si se conoce.
+    - generic: 1.2.1
+    - text: Dependencias e impacto técnico
+    - generic: "*"
+    - generic: Identifique las dependencias, servicios, componentes y funcionalidades que podrían verse afectados.
+    - paragraph: Vue, FastAPI, Google Wallet API y firma RSA mediante PyJWT con soporte criptográfico. Requiere cuenta de emisor, clase de transporte y credenciales de servicio en el backend. Se reutiliza el boleto y su QR; sin migraciones de base de datos.
+    - text: Riesgos técnicos identificados
+    - generic: "*"
+    - generic: Describa los posibles fallos, vulnerabilidades, incompatibilidades o pérdidas de información asociados al cambio.
+    - paragraph: "Exposición de credenciales o datos del boleto, acceso a compras ajenas, pases duplicados y fallos del proveedor. Mitigación: credenciales solo en servidor, autorización del comprador, pago aprobado, identificador estable y errores controlados. El abordaje conserva la validación del sistema."
+    - text: Plan de implementación
+    - generic: "*"
+    - generic: Detalle los pasos técnicos necesarios para desarrollar, integrar y desplegar el cambio.
+    - list:
+      - paragraph: Crear endpoint protegido para boletos confirmados y pagados.
+      - paragraph: Generar el pase de transporte y enlace firmado de Google Wallet.
+      - paragraph: Añadir el botón en Mis compras.
+      - paragraph: Probar permisos, datos, QR, reintentos y errores.
+      - paragraph: Documentar configuración e integrar a develop tras revisión.
+    - text: Plan de pruebas
+    - generic: "*"
+    - generic: Describa las pruebas unitarias, de integración, funcionales o de regresión necesarias para validar el cambio.
+    - paragraph: Probar comprador y roles ajenos; pagos pendientes, rechazados y aprobados; boletos usados o viajes finalizados; firma RSA, datos de trayecto y QR; reintentos sin duplicados; fallos de configuración y de Google; visibilidad del botón y compilación frontend. Validación real en Wallet pendiente de emisor y credenciales.
+    - text: Plan de reversión (rollback)
+    - generic: "*"
+    - generic: Describa los pasos necesarios para restaurar el estado anterior del sistema si la implementación falla.
+    - paragraph: Restaurar frontend y backend anteriores y retirar la configuración de Wallet. Conservar reservas, pagos, boletos y abordajes. Los pases ya guardados no se eliminan al revertir el código; su QR sigue sujeto a la validación de abordaje del sistema.
+    - generic: Criterios de aceptación
+    - generic: Establezca las condiciones verificables que debe cumplir el cambio para considerarse exitoso.
+    - list:
+      - paragraph: El cliente puede agregar su boleto confirmado y pagado desde Mis compras.
+      - paragraph: Solo el comprador obtiene el enlace.
+      - paragraph: El pase muestra trayecto, pasajero, salida, asiento y QR del boleto.
+      - paragraph: Reintentar reutiliza el mismo pase.
+      - paragraph: Un fallo de Wallet no impide descargar el PDF ni altera la compra.
+    - generic: Tiempo estimado de implementación (horas)
+    - generic: Indique la cantidad estimada de horas necesarias para implementar el cambio.
+    - generic: "6"
+    - generic: Responsable técnico
+    - generic: Seleccione al desarrollador responsable de implementar y verificar el cambio.
+    - generic: Mateo Ronquillo
+    - generic: Enlace a GitHub o Pull Request
+    - generic: Proporcione el enlace a la incidencia, rama o Pull Request de GitHub relacionado con el cambio, si existe.
+    - link "https://github.com/MateoRonquillo/MyCdS-Proyecto-BusesInterprovinciales , (opens new window)":
+      - /url: https://github.com/MateoRonquillo/MyCdS-Proyecto-BusesInterprovinciales
+      - text: https://github.com/MateoRonquillo/MyCdS-Proyecto-BusesInterprovinciales
+      - generic: ", (opens new window)"

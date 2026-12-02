@@ -1,0 +1,88 @@
+container Attached forms section
+								273 container
+									274 button BUS - Propuesta de cambio técnico Internal Submitted
+										275 text BUS - Propuesta de cambio técnico
+										276 text Internal
+										277 text Submitted
+									278 pop up button (collapsed) Actions, Secondary Actions: Expand
+									279 button Collapse form BUS - Propuesta de cambio técnico
+									493 text Complete este formulario para proponer, analizar y planificar cambios técnicos en el sistema de Buses Interprovinciales, considerando los componentes afectados, los riesgos, las pruebas y el plan de reversión.
+									494 text Solicitud de origen
+									495 text Indique el identificador de la solicitud relacionada, por ejemplo, BUS-15, si existe.
+									496 text BUS-23
+									497 text Justificación técnica
+									498 text Explique las razones técnicas que justifican el cambio propuesto.
+									499 container
+										500 text Permitir que el cliente conserve su boleto confirmado en Google Wallet y presente su QR al abordar desde el teléfono.
+									501 text Componente afectado
+									502 text Seleccione todos los componentes del sistema que podrían verse afectados por el cambio.
+									503 text Frontend (Vue.js), Backend (FastAPI), API REST, Autenticación y seguridad, Docker y contenedores, Documentación
+									504 text Entorno afectado
+									505 text Seleccione el entorno principal en el que se realizará o aplicará el cambio.
+									506 text Desarrollo
+									507 text Versión afectada
+									508 text Indique la versión actual del software afectada por el cambio, si se conoce.
+									509 text 1.2.1
+									510 text Dependencias e impacto técnico
+									511 text Identifique las dependencias, servicios, componentes y funcionalidades que podrían verse afectados.
+									512 container
+										513 text Vue, FastAPI, Google Wallet API y firma RSA mediante PyJWT con soporte criptográfico. Requiere cuenta de emisor, clase de transporte y credenciales de servicio en el backend. Se reutiliza el boleto y su QR; sin migraciones de base de datos.
+									514 text Riesgos técnicos identificados
+									515 text Describa los posibles fallos, vulnerabilidades, incompatibilidades o pérdidas de información asociados al cambio.
+									516 container
+										517 text Exposición de credenciales o datos del boleto, acceso a compras ajenas, pases duplicados y fallos del proveedor. Mitigación: credenciales solo en servidor, autorización del comprador, pago aprobado, identificador estable y errores controlados. El abordaje conserva la validación del sistema.
+									518 text Plan de implementación
+									519 text Detalle los pasos técnicos necesarios para desarrollar, integrar y desplegar el cambio.
+									520 container
+										521 content list
+											522 container
+												523 AXListMarker 1.
+												524 text Crear endpoint protegido para boletos confirmados y pagados.
+											525 container
+												526 AXListMarker 2.
+												527 text Generar el pase de transporte y enlace firmado de Google Wallet.
+											528 container
+												529 AXListMarker 3.
+												530 text Añadir el botón en Mis compras.
+											531 container
+												532 AXListMarker 4.
+												533 text Probar permisos, datos, QR, reintentos y errores.
+											534 container
+												535 AXListMarker 5.
+												536 text Documentar configuración e integrar a develop tras revisión.
+									537 text Plan de pruebas
+									538 text Describa las pruebas unitarias, de integración, funcionales o de regresión necesarias para validar el cambio.
+									539 container
+										540 text Probar comprador y roles ajenos; pagos pendientes, rechazados y aprobados; boletos usados o viajes finalizados; firma RSA, datos de trayecto y QR; reintentos sin duplicados; fallos de configuración y de Google; visibilidad del botón y compilación frontend. Probar creación y reutilización de la clase sin sobrescribir clases existentes. Emisor, credencial y clase de demo configurados; guardado real en cuenta de prueba completado. Validación local: seleccionar un boleto vigente en Mis compras, preparar su enlace y comprobar en Google Wallet el trayecto y pasajero correctos antes de pulsar Agregar. Recorrido completo verificado en localhost:8080: boleto 000016 guardado en Google Wallet con trayecto, pasajero, fecha, asiento, importe y QR correctos. Pendiente la validación operativa de abordaje con el pase guardado.
+									541 text Plan de reversión (rollback)
+									542 text Describa los pasos necesarios para restaurar el estado anterior del sistema si la implementación falla.
+									543 container
+										544 text Restaurar frontend y backend anteriores y retirar la configuración de Wallet. Conservar reservas, pagos, boletos y abordajes. Los pases ya guardados no se eliminan al revertir el código; su QR sigue sujeto a la validación de abordaje del sistema.
+									545 text Criterios de aceptación
+									546 text Establezca las condiciones verificables que debe cumplir el cambio para considerarse exitoso.
+									547 container
+										548 content list
+											549 container
+												550 AXListMarker 1.
+												551 text El cliente puede agregar su boleto confirmado y pagado desde Mis compras.
+											552 container
+												553 AXListMarker 2.
+												554 text Solo el comprador obtiene el enlace.
+											555 container
+												556 AXListMarker 3.
+												557 text El pase muestra trayecto, pasajero, salida, asiento y QR del boleto.
+											558 container
+												559 AXListMarker 4.
+												560 text Reintentar reutiliza el mismo pase.
+											561 container
+												562 AXListMarker 5.
+												563 text Un fallo de Wallet no impide descargar el PDF ni altera la compra.
+									564 text Tiempo estimado de implementación (horas)
+									565 text Indique la cantidad estimada de horas necesarias para implementar el cambio.
+									566 text 6
+									567 text Responsable técnico
+									568 text Seleccione al desarrollador responsable de implementar y verificar el cambio.
+									569 text Mateo Ronquillo
+									570 text Enlace a GitHub o Pull Request
+									571 text Proporcione el enlace a la incidencia, rama o Pull Request de GitHub relacionado con el cambio, si existe.
+									280 link Description: https://github.com/MateoRonquillo/MyCdS-Proyecto-BusesInterprovinciales﻿ , (opens new window), Value: github.com/MateoRonquillo/MyCdS-Proyecto-BusesInterprovinciales
