@@ -43,9 +43,9 @@ it('usa superficies oscuras grafito y acentos azules, con estados semánticos se
 describe('Integridad de rutas por rol',()=>{
  const casos=[
   ['admin',['/admin','/admin/cooperativas','/admin/buses','/admin/rutas','/operacion?seccion=frecuencias','/operacion?seccion=jornadas','/operacion?seccion=configuracion','/operacion?seccion=ciudades','/promociones','/oficinista/ventas','/oficinista/pagos','/abordaje'],null],
-  ['cooperativa',['/cooperativa','/operacion?seccion=buses','/operacion?seccion=frecuencias','/operacion?seccion=jornadas','/configuracion/cooperativa','/configuracion/cuenta','/promociones'],'/oficinista/ventas'],
+  ['cooperativa',['/cooperativa','/operacion?seccion=rutas','/operacion?seccion=buses','/operacion?seccion=frecuencias','/operacion?seccion=jornadas','/configuracion/cooperativa','/configuracion/cuenta','/promociones'],'/oficinista/ventas'],
   ['oficinista',['/oficinista','/oficinista/ventas','/oficinista/reservas','/oficinista/pagos'],'/admin'],
-  ['chofer',['/abordaje','/venta-en-ruta'],'/oficinista/ventas'],['ayudante',['/abordaje'],'/admin'],
+  ['chofer',['/abordaje','/venta-en-ruta'],'/oficinista/ventas'],['ayudante',['/abordaje','/venta-en-ruta'],'/admin'],
   ['cliente',['/compras','/reservar'],'/admin'],
  ]
  for(const [rol,permitidas,prohibida] of casos){
@@ -53,7 +53,7 @@ describe('Integridad de rutas por rol',()=>{
    const {auth}=usuario(rol),router=crearRouter(createMemoryHistory())
    for(const path of permitidas){await router.push(path);expect(router.currentRoute.value.fullPath).toBe(path)}
    if(prohibida){await router.push(prohibida);expect(router.currentRoute.value.fullPath).toBe(auth.rutaInicio)}
-   if(rol!=='chofer'){await router.push('/venta-en-ruta');expect(router.currentRoute.value.fullPath).toBe(auth.rutaInicio)}
+   if(!['chofer','ayudante'].includes(rol)){await router.push('/venta-en-ruta');expect(router.currentRoute.value.fullPath).toBe(auth.rutaInicio)}
   })
  }
  it('normaliza catálogos para mantener URL y menú alineados',async()=>{
@@ -62,7 +62,7 @@ describe('Integridad de rutas por rol',()=>{
   await router.push('/operacion?seccion=modelos-bus');expect(router.currentRoute.value.fullPath).toBe('/admin/buses')
   await router.push('/operacion?seccion=inexistente');expect(router.currentRoute.value.path).toBe('/admin/buses')
   auth.usuario.rol='cooperativa'
-  await router.push('/operacion?seccion=grupos-bus');expect(router.currentRoute.value.fullPath).toBe('/operacion?seccion=buses')
+  await router.push('/operacion?seccion=grupos-bus');expect(router.currentRoute.value.fullPath).toBe('/operacion?seccion=grupos-bus')
   await router.push('/operacion?seccion=configuracion');expect(router.currentRoute.value.fullPath).toBe('/operacion?seccion=buses')
  })
  it('envía al login sin sesión y conserva el destino solicitado',async()=>{
@@ -72,8 +72,8 @@ describe('Integridad de rutas por rol',()=>{
  })
 })
 
-it('muestra la venta del chofer en su propia página y la enlaza desde abordaje',async()=>{
- const {pinia}=usuario('chofer'),router=crearRouter(createMemoryHistory())
+it.each(['chofer','ayudante'])('muestra la venta de %s y la enlaza desde abordaje',async rol=>{
+ const {pinia}=usuario(rol),router=crearRouter(createMemoryHistory())
  request.mockImplementation(async path => path === '/panel/opciones' ? {frecuencias:[],rutas:[],buses:[]} : [])
  await router.push('/abordaje')
  const w=montar(App,pinia,router);await flushPromises()

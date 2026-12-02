@@ -44,7 +44,7 @@ const routes = [
   { path: '/operacion', component: () => import('../views/admin/OperacionView.vue'), meta: { requiresAuth: true, role: 'COOPERATIVA' } },
   { path: '/promociones', component: () => import('../views/admin/PromocionesView.vue'), meta: { requiresAuth: true, role: 'COOPERATIVA' } },
   { path: '/abordaje', component: () => import('../views/personal/AbordajeView.vue'), meta: { requiresAuth: true, role: 'PERSONAL' } },
-  { path: '/venta-en-ruta', name: 'venta-en-ruta', component: () => import('../views/personal/VentaEnRutaView.vue'), meta: { requiresAuth: true, rolUsuario: 'chofer' } },
+  { path: '/venta-en-ruta', name: 'venta-en-ruta', component: () => import('../views/personal/VentaEnRutaView.vue'), meta: { requiresAuth: true, role: 'PERSONAL', soloPersonal: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
@@ -66,7 +66,7 @@ router.beforeEach((to) => {
     const permitido =
       !to.meta.role ||
       auth.rolFront === to.meta.role ||
-      (auth.rolFront === 'ADMINISTRADOR' && !to.meta.soloCooperativa)
+      (auth.rolFront === 'ADMINISTRADOR' && !to.meta.soloCooperativa && !to.meta.soloPersonal)
     if (!permitido) return auth.rutaInicio
     if (to.path === '/operacion') {
       const destino = destinoCatalogo(auth.rolFront, to.query.seccion)
