@@ -1,5 +1,5 @@
 export const SECCIONES_ADMIN = ['cooperativas', 'ciudades', 'buses', 'rutas', 'frecuencias', 'jornadas', 'promociones', 'configuracion']
-export const SECCIONES_COOPERATIVA = ['buses', 'frecuencias', 'jornadas', 'promociones']
+export const SECCIONES_COOPERATIVA = ['grupos-bus', 'buses', 'plantillas-bus', 'frecuencias', 'jornadas', 'promociones']
 const RUTAS_ADMIN = { cooperativas: '/admin/cooperativas', buses: '/admin/buses', rutas: '/admin/rutas' }
 
 export function destinoCatalogo(rol, seccion) {

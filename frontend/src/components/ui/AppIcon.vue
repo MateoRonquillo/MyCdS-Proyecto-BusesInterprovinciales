@@ -16,6 +16,11 @@ const trazos = {
   search: 'M20 20l-5-5 M17 10a7 7 0 11-14 0 7 7 0 0114 0z',
   refresh: 'M20 7V3l-3 3a8 8 0 10 3 10 M20 7h-5',
   menu: 'M4 6h16 M4 12h16 M4 18h16',
+  chevron: 'M6 9l6 6 6-6',
+  close: 'M6 6l12 12 M6 18L18 6',
+  bathroom: 'M8 3h5v5H8z M6 8h12v3a6 6 0 01-6 6h-1v4H7v-6 M6 11h12 M15 17v4h-4',
+  stairs: 'M3 20h6v-6h5V8h5V3 M3 23h9v-6h5v-6h5',
+  door: 'M5 21V3h14v18 M3 21h18 M8 21V6l8-2v17 M12 13h1',
 }
 </script>
 <template><svg :width="size" :height="size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="trazos[name] || trazos.overview"/></svg></template>
