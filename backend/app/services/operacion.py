@@ -94,6 +94,8 @@ def plan_del_grupo(db, grupo_id, fecha):
         Bus.grupo_id == grupo_id, Bus.activo.is_(True),
     ).order_by(Bus.numero_disco, Bus.id)))
     pares = frecuencias_en_orden(db, grupo_id)
+    if any(vuelta is None for _, vuelta in pares):
+        return []
     frecuencias = [f for par in pares for f in par if f and f.fecha_inicio and f.fecha_inicio <= fecha]
     if not frecuencias or len(buses) < len(frecuencias):
         return []
@@ -103,6 +105,21 @@ def plan_del_grupo(db, grupo_id, fecha):
     ocupados = {j.bus_id for j in jornadas}
     registradas = {j.frecuencia_id for j in jornadas}
     base = min(f.fecha_inicio for f in frecuencias)
+    # Una columna completa registrada es el ancla de la diagonal siguiente.
+    # Así una sustitución conserva su nueva posición en los días posteriores.
+    previos = list(db.scalars(select(Jornada.fecha).where(
+        Jornada.bus_id.in_(buses), Jornada.fecha < fecha, Jornada.fecha >= base,
+    ).distinct().order_by(Jornada.fecha.desc()).limit(30)))
+    for dia in previos:
+        columna = list(db.scalars(select(Jornada).where(Jornada.fecha == dia,
+                              Jornada.bus_id.in_(buses)).order_by(Jornada.id)))
+        salidas = {j.frecuencia_id: j.bus_id for j in columna if j.frecuencia_id in ids}
+        paradas_dia = [j.bus_id for j in columna if j.frecuencia_id is None]
+        orden = [salidas.get(f) for f in ids] + paradas_dia
+        if (len(columna) == len(buses) and len(orden) == len(buses)
+                and None not in orden and set(orden) == set(buses)):
+            buses, base = orden, dia
+            break
     desplazamiento = (base - fecha).days % len(buses)
     rotados = buses[desplazamiento:] + buses[:desplazamiento]
     filas = ids + [None] * (len(buses) - len(ids))

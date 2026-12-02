@@ -5,7 +5,7 @@ import secrets
 from fastapi import APIRouter, Depends, HTTPException, Response, Query
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import select, delete, func, or_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, require_roles
@@ -18,6 +18,7 @@ from app.schemas.gestion import (
     BusDatos, CooperativaAlta, CooperativaDatos, CooperativaPerfil,
     FrecuenciaDatos, RutaDatos, JornadaDatos, TripulacionJornadaDatos, ConfiguracionDatos,
     CiudadDatos, GrupoBusDatos, ModeloBusDatos, PlantillaBusDatos, OficinistaDatos,
+    ReemplazoJornadaDatos, RegresoFrecuenciaDatos, ParadasJornadaDatos,
 )
 from app.services.auth import password_hash
 from app.services.operacion import hoy, frecuencias_en_orden, jornadas_automaticas, ocupa_asiento, rutas_de_cooperativa
@@ -639,6 +640,8 @@ def planificar_rotacion(
         Frecuencia.grupo_id == grupo_id, Frecuencia.activo.is_(True),
     ).order_by(Frecuencia.hora_salida, Frecuencia.id)))
     pares = frecuencias_en_orden(db, grupo_id)
+    if any(vuelta is None for _, vuelta in pares):
+        raise HTTPException(422, "Configura el regreso de cada ruta antes de generar la rotación de ida y vuelta.")
     if any(vuelta for _, vuelta in pares):
         orden_plan = {f.id: i for i, f in enumerate(f for par in pares for f in par if f)}
         frecuencias.sort(key=lambda f: orden_plan.get(f.id, len(orden_plan)))
@@ -784,6 +787,181 @@ def guardar_jornada(payload, db, user, reemplazar=False, confirmar=True):
     else:
         db.flush()
     return serializar(actual)
+
+
+@router.post('/frecuencias/{item_id}/regreso', status_code=201)
+def configurar_regreso(item_id: int, payload: RegresoFrecuenciaDatos, db: Session = Depends(get_db),
+                       user: Usuario = Depends(require_roles(*GESTORES))):
+    ida = db.scalar(select(Frecuencia).where(Frecuencia.id == item_id).with_for_update())
+    if not ida or not ida.activo or not ida.grupo_id:
+        raise HTTPException(422, 'Selecciona una frecuencia activa con un grupo de buses.')
+    grupo = db.scalar(select(GrupoBus).where(GrupoBus.id == ida.grupo_id).with_for_update())
+    verificar_alcance(db, user, grupo.cooperativa_id)
+    if not grupo.activo:
+        raise HTTPException(422, 'El grupo está desactivado.')
+    pares = frecuencias_en_orden(db, grupo.id)
+    if not any(f.id == ida.id and regreso is None for f, regreso in pares):
+        raise HTTPException(409, 'Esta frecuencia ya forma parte de un recorrido de ida y vuelta.')
+    ruta = db.get(Ruta, ida.ruta_id)
+    referencia = db.get(Bus, ida.bus_id)
+    if not referencia or referencia.grupo_id != grupo.id or referencia.cooperativa_id != grupo.cooperativa_id:
+        raise HTTPException(422, 'El bus de referencia debe pertenecer al grupo de la frecuencia.')
+    salida = datetime.combine(hoy(), ida.hora_salida)
+    regreso = datetime.combine(hoy() + timedelta(days=1), payload.hora_salida)
+    if salida + timedelta(hours=ruta.duracion_estimada_horas) > regreso:
+        raise HTTPException(422, 'El recorrido de ida no termina antes del regreso del día siguiente.')
+    paradas = list(db.scalars(select(Parada).where(Parada.ruta_id == ruta.id).order_by(Parada.orden)))
+    espejos = [(p.ciudad, round(ruta.duracion_estimada_horas * 60 - p.minutos), 1 - p.proporcion_tarifa)
+               for p in reversed(paradas)]
+    inversa = None
+    for candidata in db.scalars(select(Ruta).where(Ruta.origen == ruta.destino, Ruta.destino == ruta.origen,
+            Ruta.duracion_estimada_horas == ruta.duracion_estimada_horas,
+            Ruta.cooperativa_id == grupo.cooperativa_id, Ruta.activo.is_(True))):
+        puntos = list(db.scalars(select(Parada).where(Parada.ruta_id == candidata.id).order_by(Parada.orden)))
+        if [(p.ciudad, p.minutos, round(p.proporcion_tarifa, 6)) for p in puntos] == [(c,m,round(t,6)) for c,m,t in espejos]:
+            inversa = candidata
+            break
+    if inversa is None:
+        inversa = Ruta(origen=ruta.destino, destino=ruta.origen, cooperativa_id=grupo.cooperativa_id,
+                       duracion_estimada_horas=ruta.duracion_estimada_horas)
+        db.add(inversa)
+        db.flush()
+        for i, (ciudad, minutos, proporcion) in enumerate(espejos, 1):
+            db.add(Parada(ruta_id=inversa.id, orden=i, ciudad=ciudad, minutos=minutos, proporcion_tarifa=proporcion))
+    vuelta = Frecuencia(ruta_id=inversa.id, grupo_id=grupo.id, bus_id=ida.bus_id,
+                        hora_salida=payload.hora_salida, precio=payload.precio, activo=True,
+                        fecha_inicio=ida.fecha_inicio or hoy(), resolucion_ant=payload.resolucion_ant)
+    db.add(vuelta)
+    guardar(db)
+    db.refresh(vuelta)
+    return serializar(vuelta)
+
+
+@router.post('/jornadas/reemplazo')
+def reemplazar_ida_vuelta(payload: ReemplazoJornadaDatos, db: Session = Depends(get_db),
+                          user: Usuario = Depends(require_roles(*GESTORES))):
+    seleccionada = db.get(Frecuencia, payload.frecuencia_id)
+    if not seleccionada or not seleccionada.grupo_id or not seleccionada.activo:
+        raise HTTPException(422, 'La sustitución requiere una frecuencia activa con grupo e ida y vuelta.')
+    grupo = db.scalar(select(GrupoBus).where(GrupoBus.id == seleccionada.grupo_id).with_for_update())
+    verificar_alcance(db, user, grupo.cooperativa_id)
+    if not grupo.activo:
+        raise HTTPException(422, 'El grupo está desactivado.')
+    try:
+        # Las reservas bloquean su frecuencia: usar el mismo bloqueo al sustituir.
+        list(db.scalars(select(Frecuencia).where(Frecuencia.grupo_id == grupo.id)
+                        .order_by(Frecuencia.id).with_for_update()))
+    except OperationalError:
+        db.rollback()
+        raise HTTPException(409, 'La planificación está cambiando. Actualiza la hoja y reintenta.') from None
+    par = next(((ida, vuelta) for ida, vuelta in frecuencias_en_orden(db, grupo.id)
+                if vuelta and seleccionada.id in (ida.id, vuelta.id)), None)
+    if par is None:
+        raise HTTPException(422, 'Configura primero el regreso de esta frecuencia.')
+    ida, vuelta = par
+    fecha_ida = payload.fecha if seleccionada.id == ida.id else payload.fecha - timedelta(days=1)
+    if fecha_ida < hoy():
+        raise HTTPException(409, 'La ida ya ocurrió; no se puede sustituir retroactivamente el recorrido completo.')
+    dias = [(ida, fecha_ida), (vuelta, fecha_ida + timedelta(days=1))]
+    buses = list(db.scalars(select(Bus).where(Bus.id.in_([payload.bus_id, payload.esperado_bus_id])).order_by(Bus.id).with_for_update()))
+    nuevo = next((b for b in buses if b.id == payload.bus_id), None)
+    if not nuevo or not nuevo.activo or nuevo.cooperativa_id != grupo.cooperativa_id or nuevo.grupo_id != grupo.id:
+        raise HTTPException(422, 'El reemplazo debe ser un bus activo del mismo grupo y cooperativa.')
+    if payload.bus_id == payload.esperado_bus_id:
+        raise HTTPException(422, 'Selecciona un bus en parada diferente al asignado.')
+
+    def asignado(frecuencia, dia):
+        actual = db.scalar(select(Jornada.bus_id).where(Jornada.frecuencia_id == frecuencia.id, Jornada.fecha == dia))
+        if actual is None:
+            actual = dict(jornadas_automaticas(db, grupo.id, dia)).get(frecuencia.id)
+        return actual
+
+    for frecuencia, dia in dias:
+        if asignado(frecuencia, dia) != payload.esperado_bus_id:
+            raise HTTPException(409, 'La ida o el regreso cambiaron. Actualiza la hoja antes de reemplazar.')
+        if db.scalar(select(Reserva.id).where(Reserva.frecuencia_id == frecuencia.id,
+                     Reserva.fecha_viaje == dia, ocupa_asiento()).limit(1).with_for_update()):
+            raise HTTPException(409, 'La ida o el regreso tienen reservas activas; se conservaron ambas asignaciones.')
+    ids_buses = list(db.scalars(select(Bus.id).where(Bus.grupo_id == grupo.id, Bus.activo.is_(True))))
+    planes = {}
+    for frecuencia, dia in dias:
+        registros = list(db.scalars(select(Jornada).where(Jornada.fecha == dia,
+                              Jornada.bus_id.in_(ids_buses)).order_by(Jornada.id).with_for_update()))
+        automaticas = jornadas_automaticas(db, grupo.id, dia)
+        if not any(j.bus_id == nuevo.id and j.frecuencia_id is None for j in registros) and (None, nuevo.id) not in automaticas:
+            raise HTTPException(409, 'El bus de reemplazo debe estar en parada tanto para la ida como para el regreso.')
+        if any(j.bus_id in (nuevo.id, payload.esperado_bus_id) and j.frecuencia_id not in (None, frecuencia.id) for j in registros):
+            raise HTTPException(409, 'Uno de los vehículos tiene otra salida en las fechas del reemplazo.')
+        planes[dia] = (registros, automaticas)
+    futuras = list(db.scalars(select(Jornada).where(
+        Jornada.bus_id.in_([nuevo.id, payload.esperado_bus_id]),
+        Jornada.fecha > fecha_ida + timedelta(days=1),
+    ).order_by(Jornada.fecha, Jornada.id).with_for_update()))
+    for j in futuras:
+        if j.frecuencia_id:
+            salida_futura = db.get(Frecuencia, j.frecuencia_id)
+            if salida_futura.grupo_id != grupo.id:
+                raise HTTPException(409, 'Un vehículo tiene otra planificación fuera del circuito; no se puede alterar su continuidad.')
+            if db.scalar(select(Reserva.id).where(Reserva.frecuencia_id == j.frecuencia_id,
+                         Reserva.fecha_viaje == j.fecha, ocupa_asiento()).limit(1).with_for_update()):
+                raise HTTPException(409, 'La rotación futura tiene reservas activas; no se modificó ninguna asignación.')
+    try:
+        resultado = []
+        for frecuencia, dia in dias:
+            registros, automaticas = planes[dia]
+            ocupados = {j.bus_id for j in registros}
+            for fid, bid in automaticas:
+                if bid not in ocupados:
+                    registro = Jornada(fecha=dia, bus_id=bid, frecuencia_id=fid)
+                    db.add(registro)
+                    registros.append(registro)
+                    ocupados.add(bid)
+            db.flush()
+            salida = next((j for j in registros if j.frecuencia_id == frecuencia.id), None)
+            parada = next((j for j in registros if j.bus_id == nuevo.id and j.frecuencia_id is None), None)
+            if salida is None or parada is None or salida.bus_id != payload.esperado_bus_id:
+                raise HTTPException(409, 'La columna cambió. Actualiza la hoja antes de reemplazar.')
+            # Intercambia los puestos sin perder el orden de las paradas ni la diagonal.
+            salida.bus_id, parada.bus_id = parada.bus_id, salida.bus_id
+            salida.chofer_id = salida.ayudante_id = None
+            parada.chofer_id = parada.ayudante_id = None
+            resultado.append(salida)
+        for j in futuras:
+            j.bus_id = payload.esperado_bus_id if j.bus_id == nuevo.id else nuevo.id
+            j.chofer_id = j.ayudante_id = None
+        guardar(db)
+    except (HTTPException, IntegrityError, OperationalError) as error:
+        db.rollback()
+        if isinstance(error, (IntegrityError, OperationalError)):
+            raise HTTPException(409, 'La planificación cambió durante el reemplazo. No se modificó el recorrido.') from None
+        raise
+    return {'ida': serializar(resultado[0]), 'vuelta': serializar(resultado[1]), 'bus_en_parada': payload.esperado_bus_id}
+
+
+@router.post('/jornadas/paradas', status_code=201)
+def registrar_paradas(payload: ParadasJornadaDatos, db: Session = Depends(get_db),
+                     user: Usuario = Depends(require_roles(*GESTORES))):
+    bus = db.get(Bus, payload.bus_id)
+    if not bus or not bus.activo:
+        raise HTTPException(422, 'Selecciona un vehículo activo.')
+    verificar_alcance(db, user, bus.cooperativa_id)
+    if bus.grupo_id:
+        db.scalar(select(GrupoBus).where(GrupoBus.id == bus.grupo_id).with_for_update())
+    db.scalar(select(Bus).where(Bus.id == bus.id).with_for_update())
+    if payload.fecha < hoy():
+        raise HTTPException(422, 'No se pueden añadir paradas en el pasado.')
+    try:
+        for delta in range(payload.dias):
+            dia = payload.fecha + timedelta(days=delta)
+            existente = db.scalar(select(Jornada).where(Jornada.bus_id == bus.id, Jornada.fecha == dia,
+                                                        Jornada.frecuencia_id.is_(None)))
+            if not existente:
+                guardar_jornada(JornadaDatos(fecha=dia, bus_id=bus.id), db, user, confirmar=False)
+        guardar(db)
+    except HTTPException:
+        db.rollback()
+        raise
+    return {'dias': payload.dias}
 
 
 @router.delete("/jornadas/{item_id}", status_code=204)
