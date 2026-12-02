@@ -1,0 +1,18 @@
+{
+  "fecha": "2026-12-02",
+  "jornadas_anteriores": [
+    {
+      "id": 2,
+      "fecha": "2026-12-02",
+      "bus_id": 1,
+      "frecuencia_id": 1,
+      "chofer_id": 5,
+      "ayudante_id": 6
+    }
+  ],
+  "reservas_antes": 10,
+  "bus_id": 11,
+  "frecuencia_id": 9,
+  "jornada_id": 47,
+  "hora_salida": "15:31:00"
+}

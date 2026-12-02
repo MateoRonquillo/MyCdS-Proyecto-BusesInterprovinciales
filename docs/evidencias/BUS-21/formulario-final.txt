@@ -1,0 +1,75 @@
+":
+    - button "BUS - Propuesta de cambio técnico Internal Submitted":
+      - generic: BUS - Propuesta de cambio técnico
+      - generic: Internal
+      - generic: Submitted
+    - button "Actions":
+      - generic: Actions
+    - button "Collapse form BUS - Propuesta de cambio técnico" [active]:
+      - generic: Collapse form BUS - Propuesta de cambio técnico
+    - paragraph: Complete este formulario para proponer, analizar y planificar cambios técnicos en el sistema de Buses Interprovinciales, considerando los componentes afectados, los riesgos, las pruebas y el plan de reversión.
+    - generic: Solicitud de origen
+    - generic: Indique el identificador de la solicitud relacionada, por ejemplo, BUS-15, si existe.
+    - generic: BUS-21
+    - text: Justificación técnica
+    - generic: "*"
+    - generic: Explique las razones técnicas que justifican el cambio propuesto.
+    - paragraph: Permitir que chofer y ayudante vendan en sus salidas asignadas y facilitar la gestión de flota, promociones y rutas de cada cooperativa. Incluye cambio de bus para ida y regreso, promociones de varias rutas y paradas con tiempos y porcentajes comprensibles.
+    - text: Componente afectado
+    - generic: "*"
+    - generic: Seleccione todos los componentes del sistema que podrían verse afectados por el cambio.
+    - generic: Frontend (Vue.js), Backend (FastAPI), API REST, Autenticación y seguridad, Documentación
+    - text: Entorno afectado
+    - generic: "*"
+    - generic: Seleccione el entorno principal en el que se realizará o aplicará el cambio.
+    - generic: Desarrollo
+    - generic: Versión afectada
+    - generic: Indique la versión actual del software afectada por el cambio, si se conoce.
+    - generic: 1.2.1
+    - text: Dependencias e impacto técnico
+    - generic: "*"
+    - generic: Identifique las dependencias, servicios, componentes y funcionalidades que podrían verse afectados.
+    - paragraph: Frontend Vue, backend FastAPI y API de ventas, jornadas, rutas y promociones. Se reutilizan los modelos y servicios existentes. No requiere nuevas dependencias ni migraciones de base de datos.
+    - text: Riesgos técnicos identificados
+    - generic: "*"
+    - generic: Describa los posibles fallos, vulnerabilidades, incompatibilidades o pérdidas de información asociados al cambio.
+    - paragraph: Acceso a salidas o rutas de otra cooperativa, ventas duplicadas o sobreventa, promociones fuera de vigencia y asignaciones incompatibles al cambiar un bus. Se controlan mediante permisos, validaciones de disponibilidad, transacciones y reintentos sin duplicados. Tras sustituir un bus debe revisarse su tripulación.
+    - text: Plan de implementación
+    - generic: "*"
+    - generic: Detalle los pasos técnicos necesarios para desarrollar, integrar y desplegar el cambio.
+    - list:
+      - paragraph: Habilitar venta en ruta para ambos tripulantes según su jornada.
+      - paragraph: Organizar Mi flota en grupos, vehículos y plantillas.
+      - paragraph: Agrupar promociones por cooperativa y permitir varias rutas, con prioridad en búsqueda.
+      - paragraph: Incorporar cambio conjunto del bus de ida y regreso.
+      - paragraph: Habilitar rutas propias y paradas con horas, minutos y porcentaje.
+      - paragraph: Validar e integrar a develop mediante revisión técnica.
+    - text: Plan de pruebas
+    - generic: "*"
+    - generic: Describa las pruebas unitarias, de integración, funcionales o de regresión necesarias para validar el cambio.
+    - paragraph: "Comprobar permisos y jornada de ambos roles, precio, cupo y reintentos; promociones por cooperativa y vigencia; sustitución de ida/regreso con restricciones de reservas; aislamiento de rutas y conversión de paradas al guardar y editar. Resultado en desarrollo: 102 pruebas backend aprobadas y 7 omitidas por requerir MySQL; 50 frontend aprobadas y compilación correcta. Informes y capturas enlazados en Evidencias del cambio BUS."
+    - text: Plan de reversión (rollback)
+    - generic: "*"
+    - generic: Describa los pasos necesarios para restaurar el estado anterior del sistema si la implementación falla.
+    - paragraph: Restaurar conjuntamente las versiones anteriores de frontend y backend, conservando la base de datos y las ventas emitidas. Retirar promociones con motivo. Revertir una sustitución de bus solo si disponibilidad y reservas lo permiten y revisar la tripulación. No requiere reversión de esquema.
+    - generic: Criterios de aceptación
+    - generic: Establezca las condiciones verificables que debe cumplir el cambio para considerarse exitoso.
+    - list:
+      - paragraph: Chofer y ayudante venden solo en sus salidas asignadas del día, sin sobreventa ni duplicados.
+      - paragraph: Mi flota permite acceder a grupos, vehículos y plantillas.
+      - paragraph: Las promociones admiten varias rutas de una cooperativa y priorizan las vigentes en búsqueda, sin promoción en portada.
+      - paragraph: Cambiar bus actualiza ida y regreso juntos, respeta reservas y disponibilidad y conserva la rotación.
+      - paragraph: Cada cooperativa gestiona únicamente sus rutas.
+      - paragraph: Las paradas conservan sus tiempos y tarifas al editar horas, minutos y porcentaje.
+    - generic: Tiempo estimado de implementación (horas)
+    - generic: Indique la cantidad estimada de horas necesarias para implementar el cambio.
+    - generic: "4"
+    - generic: Responsable técnico
+    - generic: Seleccione al desarrollador responsable de implementar y verificar el cambio.
+    - generic: Mateo Ronquillo
+    - generic: Enlace a GitHub o Pull Request
+    - generic: Proporcione el enlace a la incidencia, rama o Pull Request de GitHub relacionado con el cambio, si existe.
+    - link "https://github.com/MateoRonquillo/MyCdS-Proyecto-BusesInterprovinciales , (opens new window)":
+      - /url: https://github.com/MateoRonquillo/MyCdS-Proyecto-BusesInterprovinciales
+      - text: https://github.com/MateoRonquillo/MyCdS-Proyecto-BusesInterprovinciales
+      - generic: ", (opens new window)"
