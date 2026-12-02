@@ -68,7 +68,7 @@ it('ordena ida y vuelta según el circuito y sustituye el recorrido completo des
  expect(w.findAll('tbody th')[1].text()).toContain('Cuenca → Quito')
  expect(w.findAll('tbody th').at(-1).text()).toContain('Buses en parada')
  request.mockResolvedValueOnce([ida,vuelta,...paradas]).mockResolvedValue({})
- await w.findAll('.bus-seleccionable')[0].trigger('click');await flushPromises()
+ await w.get('button[aria-label="Cambiar bus de Quito → Cuenca, 02-12-2026"]').trigger('click');await flushPromises()
  expect(w.get('dialog').text()).toContain('03-12-2026')
  await w.get('dialog select').setValue('3')
  await w.get('dialog form').trigger('submit');await flushPromises()

@@ -141,7 +141,7 @@ def test_chofer_vende_para_sus_salidas_del_dia(entorno, monkeypatch):
     assert c.post(url, json=datos).status_code == 201
     ahora = datetime.combine(inicio, time(20))
     assert c.get(url).json()[0]["estado"] == "FINALIZADA"
-    assert c.post(url, json={**datos, "clave_operacion": "venta-del-dia-prueba-002"}).status_code == 201
+    assert c.post(url, json={**datos, "clave_operacion": "venta-del-dia-prueba-002"}).status_code == 409
 
 
 def test_consulta_pasajero_por_cedula_para_cliente_y_ventanilla(entorno):
@@ -936,15 +936,14 @@ def test_promocion_pagada_se_publica_solo_despues_de_revision(entorno):
     assert c.get(f"/api/v1/promociones/{id_promo}/comprobante").json()["comprobante"] == recibo["comprobante"]
     assert c.patch(f"/api/v1/promociones/{id_promo}", json={"estado": "APROBADA"}).status_code == 422
     assert c.patch(f"/api/v1/promociones/{id_promo}", json={"estado": "APROBADA", "comprobante_verificado": True}).status_code == 200
-    assert c.get("/api/v1/rutas-destacadas").json() == [
-        {"origen": "Quito", "destino": "Cuenca", "cooperativa_id": 1, "cooperativa": "Cooperativa A"}
-    ]
+    assert c.get("/api/v1/rutas-destacadas").json() == []
+    assert c.get('/api/v1/viajes', params={'origen':'Quito','destino':'Cuenca','fecha':str(hoy())}).json()['items'][0]['patrocinado']
     cuenca = next(c for c in c.get("/api/v1/ciudades").json() if c["base"] and c["nombre"] == "Cuenca")
     imagen_url = f"/api/v1/ciudades/{cuenca['id']}/imagen"
     assert c.put(imagen_url, json={"imagen": "data:image/png;base64,AA=="}).status_code == 422
     assert c.put(imagen_url, json={"imagen": imagen()}).status_code == 204
     assert c.get(imagen_url).headers["content-type"] == "image/png"
-    assert c.get("/api/v1/rutas-destacadas").json()[0]["imagen_ciudad_id"] == cuenca["id"]
+    assert c.get("/api/v1/rutas-destacadas").json() == []
     estado["usuario"] = 4
     assert c.put(imagen_url, json={"imagen": None}).status_code == 403
     estado["usuario"] = 5
@@ -954,27 +953,29 @@ def test_promocion_pagada_se_publica_solo_despues_de_revision(entorno):
     assert c.get("/api/v1/rutas-destacadas").json() == []
 
 
-def test_publicacion_directa_muestra_imagen_y_respeta_vigencia(entorno):
+def test_publicacion_por_cooperativa_respeta_vigencia(entorno):
     c, _, estado = entorno
-    datos = {"ruta_id": 1, "cooperativa_id": 1, "desde": str(hoy()), "hasta": str(hoy()), "imagen": imagen()}
+    datos = {"ruta_ids": [1], "cooperativa_id": 1, "desde": str(hoy()), "hasta": str(hoy())}
     url = "/api/v1/promociones/publicar"
     estado["usuario"] = 4
     assert c.post(url, json=datos).status_code == 403
     estado["usuario"] = 5
-    assert any(r["ruta_id"] == 1 for r in c.get("/api/v1/promociones/rutas").json())
     assert c.post(url, json={**datos, "cooperativa_id": 2}).status_code == 422
+    assert c.post(url, json={**datos, "hasta": str(hoy()+timedelta(days=30))}).status_code == 422
     resultado = c.post(url, json=datos)
     assert resultado.status_code == 201
-    identificador = resultado.json()["id"]
-    assert c.get("/api/v1/rutas-destacadas").json()[0]["imagen_promocion_id"] == identificador
-    assert c.get(f"/api/v1/promociones/{identificador}/imagen").headers["content-type"] == "image/png"
+    assert resultado.json()['cooperativa_id'] == 1
+    identificador = resultado.json()['rutas'][0]['id']
+    assert c.get('/api/v1/promociones').json()[0]['cooperativa_id'] == 1
+    assert c.get("/api/v1/rutas-destacadas").json() == []
     assert c.patch(f"/api/v1/promociones/{identificador}", json={"estado": "RETIRADA", "motivo": "Fin"}).status_code == 200
-    assert c.get(f"/api/v1/promociones/{identificador}/imagen").status_code == 404
+
 
 def test_mi_flota_grupos_plantillas_y_frecuencias_aislados_por_cooperativa(entorno):
     from app.models.core_models import GrupoBus, PlantillaBus
     c, sessions, estado = entorno
     with sessions() as db:
+        db.get(Ruta, 1).cooperativa_id = 1
         db.add(Bus(id=3, placa="AAA-0003", numero_disco="3", cooperativa_id=1, capacidad_asientos=10))
         ajeno = GrupoBus(nombre="Grupo ajeno", cooperativa_id=2)
         plantilla_ajena = PlantillaBus(nombre="Plantilla ajena", cooperativa_id=2, capacidad_asientos=10, chasis="", carroceria="", asientos_vip="")
@@ -1145,3 +1146,60 @@ def test_registrar_bus_en_parada_dos_dias_es_idempotente(entorno):
         registros=list(db.scalars(select(Jornada).where(Jornada.bus_id==4)))
         assert len(registros)==2
         assert all(j.frecuencia_id is None for j in registros)
+
+
+def test_cooperativa_crea_ruta_propia_y_frecuencia_sin_acceso_a_rutas_ajenas(entorno):
+    from app.models.core_models import GrupoBus
+    c, sessions, estado = entorno
+    with sessions() as db:
+        db.add(GrupoBus(id=9, nombre='Grupo para ruta propia', cooperativa_id=1))
+        db.flush()
+        db.get(Bus, 1).grupo_id = 9
+        db.add(Ruta(id=2, origen='Guayaquil', destino='Loja', duracion_estimada_horas=6, cooperativa_id=2))
+        db.commit()
+    estado['usuario'] = 4
+    datos = {'origen':'Ambato','destino':'Quito','duracion_estimada_horas':2,'paradas':[]}
+    creada = c.post('/api/v1/rutas', json=datos)
+    assert creada.status_code == 201, creada.text
+    ruta = creada.json()
+    assert ruta['cooperativa_id'] == 1
+    assert ruta['id'] in {r['id'] for r in c.get('/api/v1/rutas').json()}
+    opciones = c.get('/api/v1/panel/opciones').json()
+    assert ruta['id'] in {r['id'] for r in opciones['rutas']}
+    assert 2 not in {r['id'] for r in opciones['rutas']}
+    frecuencia = {'ruta_id':ruta['id'],'bus_id':1,'grupo_id':9,'fecha_inicio':str(hoy()),
+                  'hora_salida':'18:00','precio':8,'resolucion_ant':'TEST RUTA PROPIA'}
+    assert c.post('/api/v1/frecuencias', json=frecuencia).status_code == 201
+    assert c.post('/api/v1/frecuencias', json={**frecuencia,'ruta_id':2}).status_code == 422
+    assert c.put('/api/v1/rutas/2', json=datos).status_code == 403
+    assert c.delete('/api/v1/rutas/2').status_code == 403
+    estado['usuario'] = 5
+    with sessions() as db:
+        db.get(Usuario, 4).cooperativa_id = 2
+        db.commit()
+    estado['usuario'] = 4
+    assert ruta['id'] not in {r['id'] for r in c.get('/api/v1/rutas').json()}
+    assert ruta['id'] not in {r['id'] for r in c.get('/api/v1/panel/opciones').json()['rutas']}
+
+
+
+def test_rutas_sin_propietaria_o_ajenas_no_se_visibilizan_por_frecuencias(entorno):
+    c, sessions, estado = entorno
+    with sessions() as db:
+        # La ruta 1 ya tiene una frecuencia de la cooperativa 1, pero no propietaria.
+        db.add_all([Ruta(id=2, origen='Ambato', destino='Quito', duracion_estimada_horas=2, cooperativa_id=1),
+                    Ruta(id=3, origen='Loja', destino='Cuenca', duracion_estimada_horas=4, cooperativa_id=2)])
+        db.flush()
+        # Incluso un enlace histórico inconsistente a una ruta ajena no da acceso.
+        db.add(Frecuencia(id=2, ruta_id=3, bus_id=1, hora_salida=time(20), precio=10, resolucion_ant='HISTORICA'))
+        db.commit()
+    estado['usuario'] = 4
+    assert {r['id'] for r in c.get('/api/v1/rutas').json()} == {2}
+    assert {r['id'] for r in c.get('/api/v1/panel/opciones').json()['rutas']} == {2}
+    datos={'origen':'Quito','destino':'Cuenca','duracion_estimada_horas':8}
+    assert c.put('/api/v1/rutas/1',json=datos).status_code==403
+    assert c.delete('/api/v1/rutas/1').status_code==403
+    assert c.post('/api/v1/frecuencias',json={'ruta_id':1,'bus_id':1,'hora_salida':'21:00',
+                  'precio':10,'resolucion_ant':'RUTA SIN PROPIETARIA'}).status_code==422
+    estado['usuario'] = 5
+    assert {r['id'] for r in c.get('/api/v1/rutas').json()} == {1,2,3}

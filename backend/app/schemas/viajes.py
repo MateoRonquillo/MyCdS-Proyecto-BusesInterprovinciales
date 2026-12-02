@@ -19,6 +19,7 @@ class ParadaViaje(BaseModel):
 
 class ViajeResponse(BaseModel):
     id: int  # id de la frecuencia: es el que usa la reserva
+    patrocinado: bool = False
     cooperativa: CooperativaViaje
     origen: str
     destino: str

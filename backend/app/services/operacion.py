@@ -11,12 +11,10 @@ from app.models.core_models import Bus, Cooperativa, Frecuencia, GrupoBus, Jorna
 
 
 def rutas_de_cooperativa(cooperativa_id):
+    """La operación histórica de una ruta no concede su propiedad."""
     if cooperativa_id is None:
         return False
-    legado = (select(Frecuencia.id).join(Bus, Bus.id == Frecuencia.bus_id)
-              .where(Frecuencia.ruta_id == Ruta.id, Bus.cooperativa_id == cooperativa_id)
-              .correlate(Ruta).exists())
-    return or_(Ruta.cooperativa_id == cooperativa_id, and_(Ruta.cooperativa_id.is_(None), legado))
+    return Ruta.cooperativa_id == cooperativa_id
 
 
 def hoy():
@@ -201,6 +199,15 @@ def bus_disponible(db, frecuencia, fecha, bloquear=False):
         db.add(Jornada(fecha=fecha, bus_id=bus.id, frecuencia_id=frecuencia.id))
         db.flush()
     return bus
+
+
+def asignacion_tripulante(db, bus, frecuencia_id, fecha, rol, bloquear=False):
+    """La hoja del día prevalece; el bus fijo solo respalda salidas sin jornada."""
+    consulta = select(Jornada).where(Jornada.bus_id == bus.id,
+        Jornada.frecuencia_id == frecuencia_id, Jornada.fecha == fecha)
+    jornada = db.scalar(consulta.with_for_update() if bloquear else consulta)
+    campo = 'chofer_id' if rol == 'chofer' else 'ayudante_id'
+    return getattr(jornada if jornada else bus, campo), jornada is not None
 
 
 def sincronizar_ocupacion(db, reserva):

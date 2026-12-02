@@ -130,7 +130,7 @@ const filas = computed(() => {
   <div v-else-if="!filas.length" class="empty-state"><AppIcon name="calendar" :size="32"/><h3>{{ buscar?'No hay coincidencias':'Todavía no hay frecuencias' }}</h3><p>{{ buscar?'Busca por ruta, horario, grupo o vehículo.':'Registra una frecuencia para organizar las salidas por fecha.' }}</p></div>
   <div v-else class="table-scroll" tabindex="0" role="region" aria-label="Hoja de trabajo, desplázate horizontalmente para consultar las fechas">
     <table class="data-table matriz-hoja">
-      <caption>Rutas y horarios por fecha. Cada celda muestra los vehículos asignados.</caption>
+      <caption>Rutas y horarios por fecha. Pulsa «Cambiar bus» en la fecha que quieras modificar; se reemplazan la ida y su regreso.</caption>
       <thead><tr><th scope="col">Ruta / horario</th><th v-for="fecha in fechas" :key="fecha" scope="col"><time :datetime="fecha">{{ fechaCorta(fecha) }}</time></th></tr></thead>
       <tbody><tr v-for="fila in filas" :key="fila.clave">
         <th scope="row" class="ruta-celda"><strong>{{ fila.ruta }}</strong><small v-if="frecuencia(fila.clave)?.activo===false">Inactiva · historial</small><span v-if="fila.hora" class="hora-ruta">{{ fila.hora }} <span v-if="fila.par?.vuelta_id" class="sentido">{{ fila.esIda?'Ida':'Vuelta' }}</span></span><small v-if="fila.grupo">{{ fila.grupo }}</small><button v-if="fila.esIda&&!fila.par.vuelta_id" type="button" class="btn-quiet configurar-regreso" @click="abrir('regreso',fila.par)">Configurar regreso</button></th>
@@ -138,6 +138,7 @@ const filas = computed(() => {
           <div v-if="fila.celdas.get(fecha).size" class="asignaciones">
             <div v-for="jornada in fila.celdas.get(fecha).values()" :key="jornada.bus_id" class="asignacion-bus" :class="{automatica:jornada.automatica}">
               <button type="button" class="unidad bus-seleccionable" :title="nombreBus(jornada.bus_id)" :aria-label="`Opciones de ${nombreBus(jornada.bus_id)}, ${fila.ruta}, ${fechaCorta(fecha)}`" aria-haspopup="dialog" @click="abrirBus(fila,jornada,fecha)"><AppIcon name="bus" :size="16"/><strong>{{ discoBus(jornada.bus_id) }}</strong><AppIcon name="chevron" :size="14"/></button>
+              <button v-if="fila.par?.vuelta_id&&frecuencia(fila.clave)?.activo!==false" type="button" class="btn-quiet cambiar-bus" :aria-label="`Cambiar bus de ${fila.ruta}, ${fechaCorta(fecha)}`" @click="abrirBus(fila,jornada,fecha)">Cambiar bus</button>
               <small v-if="jornada.automatica">Automática</small>
               <button v-if="jornada.id!=null&&!jornada.automatica" type="button" class="quitar-asignacion" :aria-label="`Retirar ${nombreBus(jornada.bus_id)} de ${fila.ruta}, ${fechaCorta(fecha)}`" @click="emit('eliminar',jornada)"><AppIcon name="close" :size="14"/></button>
             </div>
@@ -149,7 +150,7 @@ const filas = computed(() => {
     </table>
   </div>
 </section>
-<AppModal :abierto="!!accion" :ocupado="ocupado" :titulo="({regreso:'Configurar regreso',rotacion:'Generar rotación',parada:'Añadir bus en parada',reemplazo:'Reemplazar ida y regreso',busParada:'Opciones del bus en parada',detalle:'Opciones de la asignación'})[accion]" @cerrar="accion=''">
+<AppModal :abierto="!!accion" :ocupado="ocupado" :titulo="({regreso:'Configurar regreso',rotacion:'Generar rotación',parada:'Añadir bus en parada',reemplazo:'Cambiar bus de ida y regreso',busParada:'Opciones del bus en parada',detalle:'Opciones de la asignación'})[accion]" @cerrar="accion=''">
   <form class="form-plan" @submit.prevent="guardarAccion">
     <p v-if="error" class="alert error" role="alert">{{ error }}</p>
     <template v-if="accion==='busParada'">
@@ -177,7 +178,7 @@ const filas = computed(() => {
       <label class="form-field">Días consecutivos<input v-model.number="formulario.dias" type="number" min="1" max="14" required></label>
     </template>
     <template v-else-if="accion==='reemplazo'">
-      <p>Se reemplazará <strong>{{ nombreBus(seleccion.bus_id) }}</strong> en la ida del {{ fechaCorta(fechaIda) }} y en el regreso del {{ fechaCorta(siguienteDia(fechaIda)) }}.</p>
+      <p><strong>{{ ruta(frecuencia(seleccion.ida_id)) }}</strong>. Se reemplazará <strong>{{ nombreBus(seleccion.bus_id) }}</strong> en la ida del {{ fechaCorta(fechaIda) }} y en el regreso del {{ fechaCorta(siguienteDia(fechaIda)) }}.</p>
       <label class="form-field">Bus en parada<select v-model.number="formulario.bus_id" required :disabled="ocupado"><option disabled value="">Seleccionar…</option><option v-for="unidad in candidatos" :key="unidad.id" :value="unidad.id">{{ unidad.nombre }}</option></select></label>
       <p v-if="!ocupado&&!candidatos.length" class="small muted">No hay vehículos activos del mismo grupo en parada ambos días. Puedes añadir su disponibilidad en la fila inferior.</p>
       <p class="small muted">Los dos vehículos intercambian sus posiciones, incluidas las jornadas futuras registradas, para conservar la diagonal. La tripulación de las jornadas que cambian debe revisarse. Si alguna salida afectada tiene reservas activas, no se aplica el cambio.</p>
@@ -208,6 +209,7 @@ caption { padding:14px 20px; text-align:left; color:var(--muted); font-size:12px
 .bus-seleccionable:hover { background:var(--surface); }
 .bus-seleccionable:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
 .bus-seleccionable strong { flex:1; }
+.cambiar-bus { flex-basis:100%; padding:4px; text-align:left; font-size:12px; }
 .opcion-historial { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
 .opciones-salida { display:grid; gap:8px; }
 .asignacion-bus small { font-size:10px; color:var(--muted); }

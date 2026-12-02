@@ -1,0 +1,22 @@
+{
+  "cooperativa_id": 1,
+  "rutas": [
+    {
+      "id": 5,
+      "origen": "Ambato",
+      "destino": "Quito",
+      "cooperativa_id": 1
+    },
+    {
+      "id": 6,
+      "origen": "Quito",
+      "destino": "Ambato",
+      "cooperativa_id": 1
+    }
+  ],
+  "opciones_ids": [
+    5,
+    6
+  ],
+  "propiedad_verificada": true
+}

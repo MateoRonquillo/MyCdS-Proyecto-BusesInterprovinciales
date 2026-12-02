@@ -10,17 +10,17 @@ const emit = defineEmits(['cerrar'])
 const route = inject(routeLocationKey, null)
 const flotaId = useId()
 const flotaAbierta = ref(false)
-const rutasFlota = [
+const rutasFlota = computed(() => [
   { nombre:'Grupos de Buses', ruta:'/operacion?seccion=grupos-bus' },
-  { nombre:'Mis Vehículos', ruta:'/operacion?seccion=buses' },
+  { nombre:'Mis Vehículos', ruta:auth.rolFront==='ADMINISTRADOR'?'/admin/buses':'/operacion?seccion=buses' },
   { nombre:'Plantillas de asientos', ruta:'/operacion?seccion=plantillas-bus' },
-]
-const enFlota = computed(() => rutasFlota.some(item => route?.fullPath === item.ruta))
+])
+const enFlota = computed(() => rutasFlota.value.some(item => route?.fullPath === item.ruta))
 watch(() => route?.fullPath, () => { if (enFlota.value) flotaAbierta.value = true }, { immediate:true })
 const enlaces = computed(() => {
   if (auth.rolFront === 'PERSONAL') {
     const opciones = [{nombre:'Control de abordaje', ruta:'/abordaje', icono:'scan'}]
-    if (auth.usuario?.rol === 'chofer') opciones.push({nombre:'Venta en ruta', ruta:'/venta-en-ruta', icono:'ticket'})
+    opciones.push({nombre:'Venta en ruta', ruta:'/venta-en-ruta', icono:'ticket'})
     return opciones
   }
   if (auth.rolFront === 'OFICINISTA') return [
@@ -28,13 +28,14 @@ const enlaces = computed(() => {
     {nombre:'Reservas y boletos',ruta:'/oficinista/reservas',icono:'route'}, {nombre:'Revisión de pagos',ruta:'/oficinista/pagos',icono:'wallet'},
   ]
   if (auth.rolFront === 'COOPERATIVA') return [
-    {nombre:'Resumen',ruta:'/cooperativa',icono:'overview'}, {nombre:'Mi flota',hijos:rutasFlota,icono:'bus'},
+    {nombre:'Resumen',ruta:'/cooperativa',icono:'overview'}, {nombre:'Mi flota',hijos:rutasFlota.value,icono:'bus'},
+    {nombre:'Rutas',ruta:'/operacion?seccion=rutas',icono:'route'},
     {nombre:'Frecuencias',ruta:'/operacion?seccion=frecuencias',icono:'route'}, {nombre:'Hoja de trabajo',ruta:'/operacion?seccion=jornadas',icono:'calendar'},
     {nombre:'Promociones',ruta:'/promociones',icono:'wallet'},
   ]
   return [
     {nombre:'Resumen',ruta:'/admin',icono:'overview'}, {nombre:'Cooperativas',ruta:'/admin/cooperativas',icono:'building'},
-    {nombre:'Flota',ruta:'/admin/buses',icono:'bus'}, {nombre:'Rutas',ruta:'/admin/rutas',icono:'route'},
+    {nombre:'Mi flota',hijos:rutasFlota.value,icono:'bus'}, {nombre:'Rutas',ruta:'/admin/rutas',icono:'route'},
     {nombre:'Ciudades',ruta:'/operacion?seccion=ciudades',icono:'route'},
     {nombre:'Promociones',ruta:'/promociones',icono:'wallet'},
     {nombre:'Frecuencias',ruta:'/operacion?seccion=frecuencias',icono:'calendar'},

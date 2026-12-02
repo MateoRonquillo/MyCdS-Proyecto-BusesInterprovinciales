@@ -77,7 +77,9 @@ async function guardarImagenCiudad(){
 let claveParada=0
 function nuevaParada(parada={}){
  return { clave:++claveParada, anterior:parada.ciudad, ciudad:parada.ciudad||'',
-  minutos:parada.minutos??'', proporcion_tarifa:parada.proporcion_tarifa??'' }
+  horas:parada.minutos==null?0:Math.floor(parada.minutos/60),
+  minutos:parada.minutos==null?'':parada.minutos%60,
+  porcentaje_tarifa:parada.proporcion_tarifa==null?'':Number((parada.proporcion_tarifa*100).toFixed(6)) }
 }
 const hoy=new Date().toLocaleDateString('en-CA',{timeZone:'America/Guayaquil'}), fecha=ref(hoy)
 const diasHoja=ref(7)
@@ -419,7 +421,7 @@ async function guardar(){if(ocupado.value)return;ocupado.value=true;errorForm.va
  if(cooperativaSesion.value)delete datos.cooperativa_id
  if(tab.value==='grupos-bus')datos.bus_ids=datos.activo?busesSeleccionados.value:[]
  if(tab.value==='frecuencias'&&!datos.fecha_inicio)datos.fecha_inicio=null
- if(tab.value==='rutas')datos.paradas=paradas.value.map(p=>({ciudad:p.ciudad,minutos:Number(p.minutos),proporcion_tarifa:Number(p.proporcion_tarifa)}))
+ if(tab.value==='rutas')datos.paradas=paradas.value.map(p=>({ciudad:p.ciudad,minutos:Number(p.horas)*60+Number(p.minutos),proporcion_tarifa:Number(p.porcentaje_tarifa)/100}))
  const singleton=identidadUnica.value
  const resultado=await request(`/${tab.value}${edicion.value&&!singleton?`/${edicion.value}`:''}`,{method:singleton||edicion.value?'PUT':'POST',body:JSON.stringify(datos)})
  if(tab.value==='configuracion')await app.cargar()
@@ -599,7 +601,7 @@ function detalle(item){return tab.value==='buses'?`${nombreRelacion('cooperativa
   <div><dt>Estado inicial</dt><dd>{{ form.activo?'Activa':'Inactiva' }}</dd></div>
 </dl>
 <p v-if="altaCooperativa&&etapaCoop===2" class="information-note full-width">Al crear la cooperativa se generarán su correo de acceso y su contraseña inicial.</p>
-<div v-if="tab==='rutas'" class="full-width"><div class="toolbar"><h3 style="font-size:13px;margin:0">Paradas intermedias</h3><button type="button" class="btn-secondary" @click="paradas.push(nuevaParada())">Añadir parada</button></div><div v-for="(p,i) in paradas" :key="p.clave" class="stop-row"><SelectorDestino v-if="modal" v-model="p.ciudad" :etiqueta="`Ciudad de la parada ${i+1}`" :catalogo="catalogoCiudades" :valor-anterior="p.anterior" compacto/><label class="form-field">Minutos desde origen<input v-model="p.minutos" type="number" min="1" required></label><label class="form-field">Proporción de tarifa<input v-model="p.proporcion_tarifa" type="number" min="0.001" max="0.999" step="0.001" required><small>0.25 equivale al 25% acumulado.</small></label><button class="btn-quiet" type="button" :aria-label="`Quitar parada ${i+1}`" @click="paradas.splice(i,1)">Quitar</button></div><p v-if="!paradas.length" class="small muted">Sin paradas: recorrido directo.</p></div>
+<div v-if="tab==='rutas'" class="full-width"><div class="toolbar"><h3 style="font-size:13px;margin:0">Paradas intermedias</h3><button type="button" class="btn-secondary" @click="paradas.push(nuevaParada())">Añadir parada</button></div><div v-for="(p,i) in paradas" :key="p.clave" class="stop-row"><SelectorDestino v-if="modal" v-model="p.ciudad" :etiqueta="`Ciudad de la parada ${i+1}`" :catalogo="catalogoCiudades" :valor-anterior="p.anterior" compacto/><fieldset class="tiempo-parada"><legend>Tiempo desde origen</legend><label class="form-field">Horas<input v-model="p.horas" :aria-label="`Horas desde origen, parada ${i+1}`" type="number" min="0" max="47" step="1" required></label><label class="form-field">Minutos<input v-model="p.minutos" :aria-label="`Minutos desde origen, parada ${i+1}`" type="number" :min="Number(p.horas)>0?0:1" max="59" step="1" required></label></fieldset><label class="form-field">Tarifa acumulada (%)<input v-model="p.porcentaje_tarifa" :aria-label="`Porcentaje de tarifa, parada ${i+1}`" type="number" min="0.1" max="99.9" step="0.1" required><small>Ingresa el porcentaje acumulado desde el origen. Por ejemplo: 25 para 25 %.</small></label><button class="btn-quiet" type="button" :aria-label="`Quitar parada ${i+1}`" @click="paradas.splice(i,1)">Quitar</button></div><p v-if="!paradas.length" class="small muted">Sin paradas: recorrido directo.</p></div>
 </div>
 <aside v-if="datosBus" aria-label="Vista previa de la fotografía">
   <SelectorImagen v-if="modal" v-model="form.fotografia_url" etiqueta="Fotografía del bus (opcional)" amplia @leyendo="leyendoLogo=$event"/>
@@ -691,7 +693,7 @@ function detalle(item){return tab.value==='buses'?`${nombreRelacion('cooperativa
   </template>
 </AppModal>
 </PanelLayout></template>
-<style scoped>.color-swatch{display:inline-block;width:13px;height:13px;border:1px solid var(--border);border-radius:3px;vertical-align:-2px;margin-right:8px}.stop-row{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:12px;margin-bottom:16px;border:1px solid var(--border);border-radius:6px;padding:14px}.stop-row .btn-quiet{align-self:start;margin-top:20px}@media(max-width:760px){.stop-row{grid-template-columns:1fr}.stop-row .btn-quiet{margin:0}}
+<style scoped>.color-swatch{display:inline-block;width:13px;height:13px;border:1px solid var(--border);border-radius:3px;vertical-align:-2px;margin-right:8px}.stop-row{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:12px;margin-bottom:16px;border:1px solid var(--border);border-radius:6px;padding:14px}.tiempo-parada{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0;padding:0;border:0;min-width:0}.tiempo-parada legend{font-size:12px;font-weight:650;margin-bottom:8px}.stop-row .btn-quiet{align-self:start;margin-top:20px}@media(max-width:760px){.stop-row{grid-template-columns:1fr}.stop-row .btn-quiet{margin:0}}
 .logo-cooperativa { display: block; width: 48px; height: 48px; object-fit: contain; margin-bottom: 8px }
 .credenciales>div { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px }
 .credenciales dd { width: 100%; text-align: left; overflow-wrap: anywhere }

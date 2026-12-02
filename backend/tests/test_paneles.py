@@ -229,10 +229,6 @@ def test_chofer_emite_y_registra_ingreso_en_bus_asignado(entorno, monkeypatch):
     estado['usuario'] = 3
     assert c.get('/api/v1/panel/mis-salidas', params={'fecha': str(hoy())}).json() == [1]
     assert c.post(salida, json=venta()).status_code == 403
-    # La venta en ruta de BUS-16 consulta la asignacion del bus.
-    with sessions() as db:
-        db.get(Bus, 1).chofer_id = 3
-        db.commit()
     assert c.post(ruta, json={**datos, 'fecha_viaje': str(hoy() + timedelta(days=1))}).status_code == 409
     respuesta = c.post(ruta, json=datos)
     assert respuesta.status_code == 201, respuesta.text
@@ -246,7 +242,9 @@ def test_chofer_emite_y_registra_ingreso_en_bus_asignado(entorno, monkeypatch):
 
 
 
-def test_ayudante_consulta_su_salida_pero_no_emite_boletos(entorno):
+def test_ayudante_vende_en_su_jornada_del_dia(entorno, monkeypatch):
+    from datetime import datetime, time
+    monkeypatch.setattr("app.api.routes.paneles.hora_operativa", lambda: datetime.combine(hoy(), time(8)))
     c, sessions, estado = entorno
     with sessions() as db:
         db.add(Usuario(id=6, nombre='Ayudante', correo='ayudante@test.ec',
@@ -276,5 +274,12 @@ def test_ayudante_consulta_su_salida_pero_no_emite_boletos(entorno):
              'destino_orden': 2, 'clave_operacion': 'venta-en-ruta-panel-0002',
              'pasajeros': [{'pasajero_nombre': 'Pasajero en ruta',
                             'pasajero_cedula': '1710034065'}]}
-    assert c.get(ruta).status_code == 403
-    assert c.post(ruta, json=datos).status_code == 403
+    assert len(c.get(ruta).json()) == 1
+    respuesta = c.post(ruta, json=datos)
+    assert respuesta.status_code == 201, respuesta.text
+    repetida = c.post(ruta, json=datos)
+    assert repetida.status_code == 200 and repetida.json() == respuesta.json()
+    reserva = respuesta.json()['boletos'][0]['reserva_id']
+    assert c.get(f'/api/v1/boletos/{reserva}/descarga').status_code == 200
+    assert c.post(ruta, json={**datos, 'clave_operacion': 'venta-ayudante-manana-01',
+        'fecha_viaje': str(hoy() + timedelta(days=1))}).status_code == 409

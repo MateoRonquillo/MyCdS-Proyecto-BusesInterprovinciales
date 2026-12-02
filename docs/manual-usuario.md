@@ -61,9 +61,9 @@ en la pantalla de confirmación, donde se muestra por única vez.
 El administrador del sistema también configura las rutas. El formulario ofrece ciudades
 agrupadas por provincia y selectores con nombres para cooperativa, ruta y bus.
 En «Ciudades» puede complementar el catálogo geográfico con localidades adicionales.
-«Añadir parada» incorpora campos de ciudad, minutos desde origen y proporción
-acumulada de tarifa (entre 0 y 1). Los tiempos y proporciones deben crecer.
-Ejemplo: Latacunga, 90 minutos, 0.25. Para una tarifa completa de USD 20,
+«Añadir parada» incorpora campos de ciudad, horas y minutos desde origen y porcentaje
+acumulado de tarifa (mayor que 0 y menor que 100). Los tiempos y porcentajes deben crecer.
+Ejemplo: Latacunga, 1 hora y 30 minutos, 25 %. Para una tarifa completa de USD 20,
 el primer tramo costará USD 5 y el restante USD 15.
 
 En «Mi cooperativa», su administrador puede actualizar los datos de la empresa,
@@ -120,6 +120,19 @@ El servidor exige boleto confirmado, pago aprobado, cooperativa de la cuenta,
 fecha del viaje y ausencia de abordaje previo. Registra usuario y fecha de acceso.
 El segundo intento se rechaza. Se requiere conexión con el servidor.
 
+En **Venta en ruta**, tanto chofer como ayudante pueden emitir boletos para sus
+salidas asignadas de hoy, según America/Guayaquil. La tripulación de la hoja del
+día prevalece sobre la asignación fija del vehículo; una jornada sin tripulación
+no habilita la venta. En salidas antiguas sin jornada se usa la asignación fija.
+
+Seleccionar salida, subida, bajada, cantidad y tarifa por tramo o completa;
+ingresar nombre y cédula de cada pasajero. El servidor calcula el precio y asigna
+asientos libres para ese tramo. **Confirmar cobro y abordaje** registra el efectivo,
+los boletos y el ingreso en una sola operación. Descargar los PDF para entregarlos.
+Ante un corte de conexión, usar **Reintentar venta**: conserva la operación y evita
+emitirla dos veces. Una salida finalizada no admite nuevas ventas; un reintento
+puede recuperar una venta ya confirmada.
+
 ## Tema y navegación
 
 La cabecera incluye el selector Claro / Oscuro / Sistema. La selección se conserva
@@ -127,3 +140,33 @@ en el dispositivo y se aplica tanto al sitio público como a los paneles interno
 En móvil, el botón de menú abre la navegación por rol. Las tablas permiten buscar,
 filtrar y desplazarse horizontalmente cuando sea necesario. Ver detalles de las
 mejoras en `docs/release/paneles-y-temas.md`.
+
+## Promociones desde administración
+
+En **Mi flota**, abrir **Grupos de Buses**, **Mis Vehículos** o **Plantillas de asientos**.
+En **Promociones** se muestran primero las cooperativas con promociones. Abrir una
+cooperativa con su nombre o **Ver rutas** para consultar sus rutas, vigencias y estado.
+**Todas las cooperativas** regresa al listado inicial.
+
+En **Crear promoción**, seleccionar una cooperativa, marcar una o varias de sus
+rutas y una vigencia de 1 a 30 días. El cambio se guarda completo o se rechaza si
+alguna ruta no pertenece a la operación activa de esa cooperativa. Repetir la misma
+selección y vigencia no duplica las rutas ya aprobadas. Las promociones vigentes
+priorizan esas rutas de esa cooperativa en búsqueda, respetando los filtros y el
+orden secundario. No existe modalidad ni publicación promocional en portada.
+Retirar una aplicación desde **Ver detalle**, indicando el motivo.
+
+
+### Cambiar un bus en la hoja de trabajo
+
+En Hoja de trabajo, busca la ruta y la columna de la fecha. Pulsa **Cambiar bus** bajo la unidad asignada. El diálogo muestra el bus actual, la fecha de ida y la fecha del regreso del día siguiente. Selecciona un bus del mismo grupo en parada ambos días y confirma el reemplazo. Desde una vuelta se selecciona su ida del día anterior.
+
+El reemplazo actualiza ambos trayectos juntos y conserva la diagonal intercambiando las posiciones futuras de los dos vehículos. No modifica los datos de la ruta. Si hay reservas activas en las salidas afectadas o la disponibilidad cambió, se rechaza toda la operación. Revisa la tripulación tras la sustitución. Si la frecuencia todavía no tiene regreso, configúralo primero en Frecuencias.
+
+
+### Rutas de la cooperativa
+
+Abre **Rutas** en el menú de la cooperativa y pulsa **Nuevo registro**. Selecciona origen, destino, duración y paradas opcionales. Al guardar, la ruta pertenece automáticamente a la cooperativa de tu sesión. Después, en **Frecuencias → Nuevo registro**, elige esa ruta, un grupo y su bus de referencia, fecha de inicio, horario, tarifa y referencia ANT. No puedes utilizar ni modificar rutas pertenecientes a otra cooperativa. En Rutas y al crear frecuencias solo se muestran rutas cuya propietaria es tu cooperativa. Las rutas sin propietaria o de otra cooperativa se ocultan aunque existan frecuencias históricas relacionadas; se conserva su historial.
+
+
+En cada parada ingresa el tiempo acumulado desde origen en **Horas** y **Minutos** (0–59). Por ejemplo, 1 hora y 30 minutos. En **Tarifa acumulada (%)**, escribe 25 para representar el 25 % de la tarifa completa, o 33.3 para el 33,3 %. Al editar una ruta, sus tiempos y porcentajes se recuperan en este formato.

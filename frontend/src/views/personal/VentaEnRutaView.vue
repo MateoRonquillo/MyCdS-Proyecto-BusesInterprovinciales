@@ -17,6 +17,7 @@ const cargando = ref(false)
 const enviando = ref(false)
 const error = ref('')
 const estados = { PROGRAMADA: 'Programada', EN_CURSO: 'En curso', FINALIZADA: 'Finalizada' }
+const finalizada = computed(() => salida.value?.estado === 'FINALIZADA')
 const importe = computed(() => {
   if (!salida.value) return 0
   const puntos = salida.value.paradas
@@ -50,7 +51,7 @@ async function cargar() {
 onMounted(cargar)
 
 async function vender() {
-  if (!salida.value || enviando.value) return
+  if (!salida.value || enviando.value || (finalizada.value && !pendiente.value)) return
   error.value = ''
   enviando.value = true
   pendiente.value ||= {
@@ -85,7 +86,8 @@ async function descargarBoleto(id) {
       <p v-if="cargando" role="status">Consultando tus salidas de hoy…</p>
       <p v-else-if="!salida">No tienes salidas asignadas para hoy.</p>
       <form v-else @submit.prevent="vender">
-        <fieldset :disabled="!!pendiente" class="form-grid campos-venta">
+        <p v-if="finalizada" role="status">Esta salida ya finalizó. Selecciona otra salida de hoy para vender.</p>
+        <fieldset :disabled="!!pendiente||finalizada" class="form-grid campos-venta">
           <label class="form-field full-width">Salida de hoy
             <select v-model="salida">
               <option v-for="v in salidas" :key="`${v.frecuencia_id}:${v.fecha_viaje}`" :value="v">
@@ -111,7 +113,7 @@ async function descargarBoleto(id) {
           </template>
         </fieldset>
         <div class="form-actions"><strong>USD {{ importe.toFixed(2) }}</strong>
-          <button class="btn-primary" :disabled="enviando">{{ enviando?'Registrando…':pendiente?'Reintentar venta':'Confirmar cobro y abordaje' }}</button>
+          <button class="btn-primary" :disabled="enviando||(finalizada&&!pendiente)">{{ enviando?'Registrando…':pendiente?'Reintentar venta':'Confirmar cobro y abordaje' }}</button>
         </div>
       </form>
       <div v-if="boletos.length" class="alert success" role="status">

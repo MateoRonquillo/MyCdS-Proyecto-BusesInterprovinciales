@@ -80,7 +80,7 @@ export const useViajesStore = defineStore('viajes', {
         precio: (a, b) => a.precio - b.precio || aMinutos(a.hora_salida) - aMinutos(b.hora_salida),
         duracion: (a, b) => a.duracion_min - b.duracion_min || aMinutos(a.hora_salida) - aMinutos(b.hora_salida),
       }
-      return [...lista].sort(criterios[f.orden] || criterios.hora)
+      return [...lista].sort((a, b) => Number(!!b.patrocinado) - Number(!!a.patrocinado) || (criterios[f.orden] || criterios.hora)(a, b))
     },
   },
 
