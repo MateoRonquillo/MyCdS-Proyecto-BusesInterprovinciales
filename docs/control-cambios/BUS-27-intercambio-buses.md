@@ -4,10 +4,16 @@ Solicitud: https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-27
 
 Rama: `feature/rediseno-visual-crm`, base local `744ff91`. El usuario pidió incluir en los commits todos los cambios de rediseño pendientes junto a los ajustes operativos. No se publicaron rama, PR ni tags durante esta preparación.
 
+## Aclaración final: solo sustitutos en parada
+
+El usuario precisó que exclusivamente los buses en parada en la fecha de ida pueden reemplazar a una unidad en funcionamiento. El selector excluye unidades de otras salidas y el backend rechaza esas peticiones con 409 antes de modificar jornadas o reservas. Se conservan los cambios de rotación futura y la transferencia de reservas compatibles.
+
+Esta regla sustituye el alcance anterior que permitía intercambios directos entre dos salidas. Las pruebas y capturas anteriores se conservan como historial, no como aceptación de ese comportamiento. Regresión actual: 39 pruebas backend aprobadas y 2 omitidas por requerir MySQL; 71 pruebas frontend aprobadas y compilación correcta. Se verificó en la demo Ambato–Riobamba del 03-12-2026: el selector ofrece únicamente P105, P106, P107 y P108; P101, en otra salida, queda excluido. Backend/frontend recreados y saludables. Formulario adjunto actualizado y presentado con la regla final.
+
 ## Alcance
 
 - Rediseño existente de portada, navegación, búsqueda, filtros, tarjetas, fechas cercanas, reserva, compras y acceso; marca SVG, tipografía Inter, tema claro y estilos compartidos. Incluye ajustes de identidad y navegación administrativa.
-- Intercambiar unidades del mismo grupo/cooperativa entre salidas y con buses en parada, incluyendo su rotación futura. Las reservas activas dejan de ser un bloqueo genérico.
+- Reemplazar unidades en funcionamiento exclusivamente por buses del mismo grupo/cooperativa en parada en la fecha de ida, incluyendo su rotación futura. Las reservas activas dejan de ser un bloqueo genérico.
 - Validar capacidad y plazas VIP, continuidad del regreso anterior, posiciones únicas y cambios concurrentes. Los fallos reales revierten la operación completa. Se revisa de nuevo la tripulación de las jornadas modificadas.
 - Transferir el bus asignado en reservas presentes/futuras, conservando asiento, importe, pagos, boleto QR y ocupación por tramo. El correo consulta el bus efectivo, como PDF y Wallet.
 - Aplicar `GMAIL_SMTP_USER` y `GMAIL_SMTP_APP_PASSWORD` desde el `.env`, evitando overrides antiguos que ocultaban sus valores. El archivo privado y las credenciales de Wallet quedan fuera del repositorio.

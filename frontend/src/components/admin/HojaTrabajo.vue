@@ -40,6 +40,7 @@ const candidatos=computed(()=>{
   const grupo=seleccion.value.grupo_id
   const retornos=new Set(pares.value.filter(p=>p.grupo_id===grupo).map(p=>p.vuelta_id))
   return (props.opciones.buses||[]).filter(b=>b.activo!==false&&b.grupo_id===grupo&&b.id!==seleccion.value.bus_id&&
+    planesReemplazo.value.some(j=>j.fecha===fechaIda.value&&j.bus_id===b.id&&j.frecuencia_id==null)&&
     [fechaIda.value,siguienteDia(fechaIda.value)].every(d=>planesReemplazo.value.filter(j=>j.fecha===d&&j.bus_id===b.id).length===1)&&
     !planesReemplazo.value.some(j=>j.fecha===fechaIda.value&&j.bus_id===b.id&&retornos.has(j.frecuencia_id)))
 })
@@ -181,9 +182,9 @@ const filas = computed(() => {
     </template>
     <template v-else-if="accion==='reemplazo'">
       <p><strong>{{ ruta(frecuencia(seleccion.ida_id)) }}</strong>. Se reemplazará <strong>{{ nombreBus(seleccion.bus_id) }}</strong> en la ida del {{ fechaCorta(fechaIda) }} y en el regreso del {{ fechaCorta(siguienteDia(fechaIda)) }}.</p>
-      <label class="form-field">Bus de intercambio<select v-model.number="formulario.bus_id" required :disabled="ocupado"><option disabled value="">Seleccionar…</option><option v-for="unidad in candidatos" :key="unidad.id" :value="unidad.id">{{ unidad.nombre }}</option></select></label>
+      <label class="form-field">Bus en parada<select v-model.number="formulario.bus_id" required :disabled="ocupado"><option disabled value="">Seleccionar…</option><option v-for="unidad in candidatos" :key="unidad.id" :value="unidad.id">{{ unidad.nombre }}</option></select></label>
       <p v-if="!ocupado&&!candidatos.length" class="small muted">No hay unidades del mismo grupo con una posición compatible para ambos días. Revisa las salidas y las paradas.</p>
-      <p class="small muted">Los dos vehículos intercambian sus posiciones, incluidas las jornadas futuras registradas, para conservar la diagonal. La tripulación de las jornadas que cambian debe revisarse. Las reservas compatibles se trasladan al bus asignado conservando asiento, recorrido, importe y código de boleto. Se comprueban la capacidad y las plazas VIP antes de aplicar el intercambio completo.</p>
+      <p class="small muted">Solo un bus en parada en la fecha de ida puede efectuar el reemplazo. Los dos vehículos intercambian sus posiciones, incluidas las jornadas futuras registradas, para conservar la diagonal. La tripulación de las jornadas que cambian debe revisarse. Las reservas compatibles se trasladan al bus asignado conservando asiento, recorrido, importe y código de boleto. Se comprueban la capacidad y las plazas VIP antes de aplicar el intercambio completo.</p>
     </template>
     <div class="form-actions"><button type="button" class="btn-secondary" :disabled="ocupado" @click="accion=''">Cancelar</button><button v-if="!['busParada','detalle'].includes(accion)" class="btn-primary" :disabled="ocupado||(accion==='reemplazo'&&!candidatos.length)">{{ ocupado?'Guardando…':accion==='reemplazo'?'Confirmar reemplazo':accion==='rotacion'?'Generar rotación':'Guardar' }}</button></div>
   </form>

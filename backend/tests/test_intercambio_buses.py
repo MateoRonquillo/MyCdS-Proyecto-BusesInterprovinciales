@@ -80,7 +80,7 @@ def test_no_degrada_una_plaza_vip(entorno):
     assert res.status_code == 409 and 'VIP' in res.text
 
 
-def test_intercambia_dos_salidas_activas_y_sus_regresos(entorno):
+def test_rechaza_otro_bus_en_salida_sin_alterar_reservas_ni_planificacion(entorno):
     from datetime import time
     c, sessions, _ = preparar_circuito_reemplazo(entorno)
     with sessions() as db:
@@ -90,12 +90,15 @@ def test_intercambia_dos_salidas_activas_y_sus_regresos(entorno):
         db.add_all([Frecuencia(id=12,ruta_id=3,bus_id=4,grupo_id=9,fecha_inicio=hoy(),hora_salida=time(12),precio=10),
             Frecuencia(id=13,ruta_id=4,bus_id=5,grupo_id=9,fecha_inicio=hoy(),hora_salida=time(14),precio=10)])
         reserva(db, hoy(), 10, 1); reserva(db, hoy(), 12, 4); db.commit()
+    antes = c.get('/api/v1/jornadas',params={'fecha':str(hoy()),'dias':3}).json()
     res = c.post('/api/v1/jornadas/reemplazo',json={'frecuencia_id':10,'fecha':str(hoy()),'esperado_bus_id':1,'bus_id':4})
-    assert res.status_code == 200, res.text
+    assert res.status_code == 409 and 'Solo un bus en parada' in res.text
+    assert c.get('/api/v1/jornadas',params={'fecha':str(hoy()),'dias':3}).json() == antes
     with sessions() as db:
-        assert db.scalar(select(Reserva.bus_asignado_id).where(Reserva.frecuencia_id==10)) == 4
-        assert db.scalar(select(Reserva.bus_asignado_id).where(Reserva.frecuencia_id==12)) == 1
-        assert bus_disponible(db,db.get(Frecuencia,13),hoy()+timedelta(days=1)).id == 1
+        assert db.scalar(select(Reserva.bus_asignado_id).where(Reserva.frecuencia_id==10)) == 1
+        assert db.scalar(select(Reserva.bus_asignado_id).where(Reserva.frecuencia_id==12)) == 4
+        assert bus_disponible(db,db.get(Frecuencia,13),hoy()+timedelta(days=1)).id == 4
+
 
 
 @pytest.mark.skipif(not os.getenv('TEST_DATABASE_URL','').startswith('mysql'), reason='Requiere bloqueos entre conexiones MySQL')

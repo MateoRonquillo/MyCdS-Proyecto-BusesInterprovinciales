@@ -904,6 +904,9 @@ def reemplazar_ida_vuelta(payload: ReemplazoJornadaDatos, db: Session = Depends(
     if any(fid in retornos and bid == nuevo.id for fid, bid in
            [(j.frecuencia_id, j.bus_id) for j in registros] + automaticas):
         raise HTTPException(409, 'El bus está cumpliendo el regreso de una ida anterior. Realiza el intercambio desde el inicio de su siguiente circuito.')
+    if not any(fid is None and bid == nuevo.id for fid, bid in
+               [(j.frecuencia_id, j.bus_id) for j in registros] + automaticas):
+        raise HTTPException(409, 'Solo un bus en parada en la fecha de ida puede reemplazar a una unidad en funcionamiento.')
     futuras = list(db.scalars(select(Jornada).where(
         Jornada.bus_id.in_(list(permuta)), Jornada.fecha > fecha_ida + timedelta(days=1),
     ).order_by(Jornada.fecha, Jornada.id).with_for_update()))
