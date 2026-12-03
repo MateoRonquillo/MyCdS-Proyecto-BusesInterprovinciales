@@ -1,5 +1,42 @@
 # Registro de cambios
 
+## 1.3.0 — en preparación, sin publicar
+
+Control de cambios: [BUS-25](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-25).
+Rama: `release/v1.3.0`. Base: `origin/develop` en
+`744ff9101c10a501ffa9171ef9b6c544e42a15b3` (integración de BUS-24).
+
+### Funcionalidades integradas desde 1.2.1
+
+- BUS-20: configuración de flota, grupos y plantillas de asientos; hoja de trabajo
+  interactiva, circuitos y reemplazos de ida y vuelta.
+- BUS-21: venta en ruta para chofer y ayudante durante la salida asignada,
+  cálculo por tramo y gestión de rutas/promociones por cooperativa.
+- BUS-23: agregar boletos confirmados a Google Wallet desde Mis compras mediante
+  pases firmados en el servidor; configuración y credenciales separadas de Git.
+- BUS-24: lectura del QR con cámara frontal/trasera, validación previa y
+  confirmación explícita del abordaje, sin NFC ni Smart Tap.
+- BUS-24: gestión de oficinistas para administración, identidad con vista previa,
+  textos públicos personalizables y venta presencial por ciudades con tarjetas
+  de salidas; se retira el apartado Tarifa de promociones.
+
+### Preparación y compatibilidad
+
+- Unifica API, paquete frontend, lockfile y cita académica en `1.3.0`, conservando
+  las dependencias. La fecha de publicación de la cita queda pendiente.
+- Actualiza las notas de entrega y los enlaces de documentación del README.
+- Incluye las pruebas de BUS-24 en la validación MySQL de CI.
+- Se conservan las migraciones integradas hasta `b10000000024`, incluida la
+  reconciliación histórica de jornadas. Esta preparación no añade migraciones.
+- Antes de actualizar, respaldar la base. La reversión desde una instalación
+  anterior a las funciones de flota requiere revisar el esquema y usar el
+  respaldo correspondiente; no se promete un downgrade general automático.
+
+Ver [procedimiento y resultados de la candidata](docs/control-cambios/preparacion-release-1.3.0.md).
+Prueba física de cámara con QR de Wallet, validación de HTTPS y aceptación
+operativa pendientes. Esta entrada no acredita aprobación, tag ni publicación.
+
+
 ## 1.2.1 — en preparación, sin publicar
 
 Control de cambios: [BUS-19](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-19).

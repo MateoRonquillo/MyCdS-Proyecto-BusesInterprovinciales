@@ -1,24 +1,28 @@
 # Gestión de Pasajes Ecuador
 
 Aplicación web para cooperativas de transporte interprovincial, clientes,
-oficinistas y personal de abordaje. Versión en preparación: `1.2.1`, sin publicar.
+oficinistas y personal de abordaje. Versión en preparación: `1.3.0`, sin publicar.
 
 Vue 3, Pinia y Vite en el frontend; FastAPI, SQLAlchemy y Alembic en el backend;
 MySQL 8 y Docker Compose para ejecución integrada. Las operaciones usan datos
 persistentes por defecto.
 
-## Hotfix 1.2.1: compatibilidad de migraciones
+## Preparación de 1.3.0
 
-La rama `hotfix/BUS-19-migraciones-1.2.1` nace de `main` en
-`db015d28079c6a166c0cc80a19a9daec671b4eb4` (entrega 1.2.0).
-El cambio de emergencia se registra en
-[BUS-19](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-19).
+La rama `release/v1.3.0` parte de `origin/develop` en
+`744ff9101c10a501ffa9171ef9b6c544e42a15b3`. La preparación se registra en
+[BUS-25](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-25).
 
-Corrige el arranque de bases que conservan las revisiones históricas de jornadas
-`b10000000004` / `b10000000005`. No es necesario borrar el volumen ni usar `stamp`.
-Consultar el [procedimiento del hotfix](docs/control-cambios/hotfix-1.2.1.md)
-antes de actualizar una base existente. La versión 1.2.1 está en preparación;
-requiere autorización, dos revisiones y PR hacia `main` y `develop` antes de publicar.
+Incluye la gestión de flota y hoja de trabajo, venta en ruta de la tripulación,
+boletos en Google Wallet, lector QR móvil, gestión de oficinistas y editor de
+identidad con vista previa. La venta presencial comparte la búsqueda de ciudades
+del cliente. Consulte el [procedimiento de release 1.3.0](docs/control-cambios/preparacion-release-1.3.0.md)
+para conocer validaciones, compatibilidad, pendientes y reversión.
+
+Se conserva la compatibilidad de las revisiones históricas de jornadas
+`b10000000004` / `b10000000005` incorporada por BUS-19. Consulte su
+[procedimiento de migraciones](docs/control-cambios/hotfix-1.2.1.md) antes de
+actualizar una base existente; no es necesario borrar el volumen ni usar `stamp`.
 
 ## Ejecución con Docker
 
@@ -78,6 +82,9 @@ confirmar a un pasajero tras verificar su identidad y boleto.
 
 ## Desarrollo y pruebas
 
+La integración opcional de boletos con Google Wallet se configura según
+[la guía de Google Wallet](docs/google-wallet.md).
+
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
@@ -123,29 +130,29 @@ base desechable; sus tablas se eliminan al terminar. Nunca usar una base real.
 - QR de un solo uso para registrar el abordaje en la fecha del viaje.
 - Nombre, logo, color, redes y soporte configurables.
 
-El boleto se descarga como HTML con información y QR, para conservarlo,
-imprimirlo o guardarlo como PDF desde el navegador. La cámara de abordaje necesita
-HTTPS y compatibilidad con `BarcodeDetector`; también admite lectores QR externos.
+El boleto se descarga en PDF con los datos del viaje y el QR de abordaje. Si el
+correo está habilitado, la confirmación de compra adjunta ese mismo PDF. La cámara de abordaje necesita
+HTTPS y permiso de cámara. El lector usa ZXing, permite elegir cámara frontal o
+trasera y valida el QR antes de pedir la confirmación del abordaje. Admite el QR
+abierto en Google Wallet, boletos impresos y lectores externos; no incluye NFC ni Smart Tap.
 Las tarifas preferenciales conservan la política del prototipo (50%); se verifica
 la cédula estructuralmente y el oficinista confirma el respaldo documental antes
 de aprobar. No existe consulta automática al Registro Civil o a la ANT.
 
 ## Documentación y entrega
 
-- [Revisión de tema oscuro e integridad](docs/release/revision-paneles-2026-11-08.md).
-- [Paneles, temas y selección por provincia](docs/release/paneles-y-temas.md).
+- [Preparación, validación y reversión de 1.3.0](docs/control-cambios/preparacion-release-1.3.0.md).
+- [Registro de cambios](CHANGELOG.md).
 - [Datos y credenciales de demostración](docs/datos-demo.md).
 - [Manual de usuario](docs/manual-usuario.md).
 - [Arquitectura y contratos](docs/arquitectura/release-v1.md).
-- [Matriz de requisitos del enunciado](docs/release/matriz-requisitos.md).
-- [Despliegue, respaldo y reversión](docs/release/despliegue.md).
-- [Cambios agrupados en commits propuestos](docs/release/commits-propuestos.md).
-- [Validación y limitaciones](docs/release/validacion.md).
-- [Informe académico editable](docs/informe/informe-proyecto.md).
-- [Guion de defensa](docs/informe/defensa.md).
+- [Entrega del equipo](docs/entrega-equipo.md).
+- [Integración de Google Wallet](docs/google-wallet.md).
+- [Evidencias de operación y lector QR](docs/evidencias/BUS-24/validacion.md).
+- [Verificación de infraestructura](docs/pruebas/validacion-staging.md).
 - [Contribución y Gitflow](CONTRIBUTING.md).
 
-La publicación de `1.2.1` requiere validar el dominio HTTPS, datos operativos,
+La publicación de `1.3.0` requiere validar el dominio HTTPS, datos operativos,
 resoluciones, tarifas y evidencia de aceptación del equipo. Esta preparación no
 acredita despliegue productivo ni decisiones de aprobación en Jira/GitHub.
 

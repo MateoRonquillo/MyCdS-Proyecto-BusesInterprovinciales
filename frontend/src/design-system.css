@@ -33,3 +33,6 @@ h1,h2,h3,h4{font-family:var(--font-ui);letter-spacing:-.035em}button,input,selec
 .site-nav a.router-link-exact-active:not(.nav-cta){color:var(--brand)}.benefit-icon,.empty-illustration{background:var(--brand-soft);color:var(--brand)}.brand-text small{color:var(--muted)}
 
 :root[data-theme=oscuro] .hero-art{filter:saturate(.15)}
+
+:root[style*="--marca"]{--brand:color-mix(in srgb,var(--marca) 70%,#000);--brand-hover:color-mix(in srgb,var(--marca) 55%,#000);--brand-soft:color-mix(in srgb,var(--marca) 12%,var(--surface));}
+:root[data-theme="oscuro"][style*="--marca"]{--brand:color-mix(in srgb,var(--marca) 45%,#fff);--brand-hover:color-mix(in srgb,var(--marca) 30%,#fff);--brand-soft:color-mix(in srgb,var(--marca) 18%,var(--surface));}

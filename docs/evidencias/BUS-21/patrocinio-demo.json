@@ -1,0 +1,19 @@
+{
+  "promociones_demo": [
+    {
+      "id": 2,
+      "cooperativa_id": 1,
+      "ruta_id": 5,
+      "desde": "2026-12-02",
+      "hasta": "2026-12-02",
+      "monto": 0.0,
+      "referencia": "PATROCINIO-ba660a26e46b3841d832",
+      "estado": "APROBADA",
+      "creado_en": "2026-12-02 21:03:30",
+      "revisado_por_id": 1,
+      "revisado_en": "2026-12-02 21:03:31",
+      "motivo": null
+    }
+  ],
+  "reservas_conservadas": 12
+}

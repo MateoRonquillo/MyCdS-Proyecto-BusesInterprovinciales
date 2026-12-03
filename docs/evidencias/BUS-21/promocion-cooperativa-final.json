@@ -1,0 +1,33 @@
+{
+  "promociones": [
+    {
+      "id": 1,
+      "cooperativa_id": 3,
+      "ruta_id": 4,
+      "desde": "2026-12-02",
+      "hasta": "2026-12-31",
+      "estado": "APROBADA",
+      "referencia": "PUBLICACION-9a5618c9ffb120fde83d"
+    },
+    {
+      "id": 2,
+      "cooperativa_id": 1,
+      "ruta_id": 5,
+      "desde": "2026-12-02",
+      "hasta": "2026-12-02",
+      "estado": "APROBADA",
+      "referencia": "PATROCINIO-ba660a26e46b3841d832"
+    },
+    {
+      "id": 3,
+      "cooperativa_id": 1,
+      "ruta_id": 6,
+      "desde": "2026-12-02",
+      "hasta": "2026-12-02",
+      "estado": "APROBADA",
+      "referencia": "PROMOCION-e3378bdeb5d9c90432ef-6"
+    }
+  ],
+  "reservas": 12,
+  "portada": []
+}

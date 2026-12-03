@@ -230,6 +230,25 @@ class JornadaDatos(Entrada):
     ayudante_id: int | None = Field(None, gt=0)
 
 
+class ParadasJornadaDatos(Entrada):
+    fecha: date
+    bus_id: int = Field(gt=0)
+    dias: int = Field(2, ge=1, le=14)
+
+
+class ReemplazoJornadaDatos(Entrada):
+    fecha: date
+    frecuencia_id: int = Field(gt=0)
+    bus_id: int = Field(gt=0)
+    esperado_bus_id: int = Field(gt=0)
+
+
+class RegresoFrecuenciaDatos(Entrada):
+    hora_salida: time
+    precio: float = Field(gt=0, le=1000)
+    resolucion_ant: str = Field(min_length=3, max_length=150)
+
+
 class TripulacionJornadaDatos(Entrada):
     chofer_id: int | None = Field(None, gt=0)
     ayudante_id: int | None = Field(None, gt=0)
@@ -241,3 +260,6 @@ class ConfiguracionDatos(DatosLogo):
     soporte: str = Field("", max_length=150)
     redes_sociales: str = Field("", max_length=500)
     aviso_operativo: str = Field("", max_length=280)
+    descripcion_servicio: str = Field("Una mejor forma de planificar tus viajes por Ecuador.", max_length=200)
+    titulo_inicio: str = Field("Viaja en bus por Ecuador", min_length=2, max_length=100)
+    subtitulo_inicio: str = Field("Compara horarios y cooperativas, elige tu asiento y lleva tu boleto digital.", max_length=250)

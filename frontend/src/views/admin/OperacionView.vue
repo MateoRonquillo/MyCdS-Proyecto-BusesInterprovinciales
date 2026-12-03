@@ -8,6 +8,7 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 import SelectorImagen from '../../components/ui/SelectorImagen.vue'
 import SelectorDestino from '../../components/cliente/SelectorDestino.vue'
 import EditorDistribucion from '../../components/admin/EditorDistribucion.vue'
+import HojaTrabajo from '../../components/admin/HojaTrabajo.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useAppStore } from '../../stores/app'
 import { request } from '../../services/http'
@@ -19,9 +20,9 @@ const auth=useAuthStore(), destinos=useDestinosStore(), route=useRoute()
 const app=useAppStore()
 const admin=computed(()=>auth.rolFront==='ADMINISTRADOR')
 const opciones=computed(()=>admin.value?SECCIONES_ADMIN:SECCIONES_COOPERATIVA)
-const titulos={cooperativas:'Cooperativas',buses:admin.value?'Flota de transporte':'Mi flota',rutas:'Rutas y recorridos',frecuencias:'Frecuencias',jornadas:'Hoja de trabajo',configuracion:'Identidad del servicio','mi-cooperativa':'Mi cooperativa'}
+const titulos={cooperativas:'Cooperativas',buses:admin.value?'Flota de transporte':'Mis Vehículos',rutas:'Rutas y recorridos',frecuencias:'Frecuencias',jornadas:'Hoja de trabajo',configuracion:'Identidad del servicio','mi-cooperativa':'Mi cooperativa'}
 titulos.oficinistas='Oficinistas'
-Object.assign(titulos, { ciudades:'Ciudades', 'modelos-bus':'Modelos de bus', 'grupos-bus':'Grupos de buses', 'plantillas-bus':'Plantillas de asientos', planificacion:'Hoja de trabajo', jornadas:'Jornadas y paradas', promociones:'Promociones' })
+Object.assign(titulos, { ciudades:'Ciudades', 'modelos-bus':'Modelos de bus', 'grupos-bus':'Grupos de buses', 'plantillas-bus':'Plantillas de asientos', planificacion:'Hoja de trabajo', jornadas:'Hoja de trabajo', promociones:'Promociones' })
 const descripciones={cooperativas:'Organiza las cooperativas que forman parte del servicio.',buses:'Unidades, características y distribución de asientos.',rutas:'Itinerarios claros, con tiempos y paradas intermedias.',frecuencias:'Conecta cada ruta con un bus, horario y tarifa.',jornadas:'Planifica las salidas y los días de parada de cada unidad.',configuracion:'Una identidad consistente en todos los puntos de contacto.','mi-cooperativa':'Identidad y datos de contacto de tu cooperativa.'}
 Object.assign(descripciones, {
  ciudades:'Consulta el catálogo por provincia y añade localidades para usarlas en rutas y paradas.',
@@ -76,9 +77,12 @@ async function guardarImagenCiudad(){
 let claveParada=0
 function nuevaParada(parada={}){
  return { clave:++claveParada, anterior:parada.ciudad, ciudad:parada.ciudad||'',
-  minutos:parada.minutos??'', proporcion_tarifa:parada.proporcion_tarifa??'' }
+  horas:parada.minutos==null?0:Math.floor(parada.minutos/60),
+  minutos:parada.minutos==null?'':parada.minutos%60,
+  porcentaje_tarifa:parada.proporcion_tarifa==null?'':Number((parada.proporcion_tarifa*100).toFixed(6)) }
 }
 const hoy=new Date().toLocaleDateString('en-CA',{timeZone:'America/Guayaquil'}), fecha=ref(hoy)
+const diasHoja=ref(7)
 const camposEmpresa=[
  ['nombre','Nombre comercial'],['razon_social','Razón social'],['ruc','RUC'],['representante_legal','Representante legal'],
  ['permiso_operacion','Referencia del permiso de operación'],['activo','Cooperativa activa','checkbox'],
@@ -287,9 +291,10 @@ watch(buscar,()=>pagina.value=1)
 watch(()=>form.value.bus_id,()=>{if(tab.value==='jornadas'&&form.value.frecuencia_id&&!opcionesCampo('frecuencia_id').some(f=>f.id===Number(form.value.frecuencia_id)))form.value.frecuencia_id=''})
 function nombreRelacion(tipo,id){return relaciones.value[tipo]?.find(v=>v.id===id)?.nombre||`#${id}`}
 function opcionesCampo(key){
+ const unidadSeleccionada=relaciones.value.buses?.find(b=>b.id===Number(form.value.bus_id))
  const tabla={cooperativa_id:'cooperativas',bus_id:'buses',ruta_id:'rutas',frecuencia_id:'frecuencias',modelo_id:'modelos',grupo_id:'grupos',plantilla_id:'plantillas'}[key]
  return (relaciones.value[tabla]||[])
-  .filter(v=>key!=='frecuencia_id'||!form.value.bus_id||v.bus_id===Number(form.value.bus_id))
+  .filter(v=>key!=='frecuencia_id'||!form.value.bus_id||(v.grupo_id?v.grupo_id===unidadSeleccionada?.grupo_id:v.bus_id===Number(form.value.bus_id)))
   .filter(v=>!['grupo_id','plantilla_id'].includes(key)||tab.value==='frecuencias'||v.cooperativa_id===Number(form.value.cooperativa_id))
   .filter(v=>key!=='bus_id'||tab.value!=='frecuencias'||!form.value.grupo_id||v.grupo_id===Number(form.value.grupo_id))
   .filter(v=>key!=='ruta_id'||v.cooperativa_id==null||!form.value.bus_id||
@@ -369,7 +374,7 @@ async function verFicha(item){
 }
 let secuencia=0
 async function cargar(){const n=++secuencia;cargando.value=true;error.value='';pagina.value=1
- try{const datos=await request(`/${tab.value}${tab.value==='jornadas'?`?fecha=${fecha.value}`:''}`);if(n!==secuencia)return;items.value=identidadUnica.value?[datos]:datos}
+ try{const datos=await request(`/${tab.value}${tab.value==='jornadas'?`?fecha=${fecha.value}&dias=${diasHoja.value}`:''}`);if(n!==secuencia)return;items.value=identidadUnica.value?[datos]:datos}
  catch(e){if(n===secuencia){error.value=e.message;items.value=[]}}finally{if(n===secuencia)cargando.value=false}
 }
 async function cargarRelaciones(){relaciones.value=await request('/panel/opciones')}
@@ -380,6 +385,7 @@ async function cargarApoyos(){
  if(resultados[1].status==='fulfilled')geografia.value=resultados[1].value.provincias
  errorApoyo.value=resultados.filter(r=>r.status==='rejected').map(r=>r.reason.message).join(' ')
 }
+function recargarPlan(){return Promise.all([cargar(),cargarApoyos()])}
 onMounted(async()=>{await cargarApoyos();await cargar()})
 watch(tab,()=>{buscar.value='';aviso.value='';modal.value=false;ficha.value=null;confirmar.value=null;ciudadImagen.value=null;cerrarCredenciales();cargar()})
 watch([()=>props.catalogo,()=>route.query.seccion],()=>{tab.value=seccionValida(route.query.seccion||props.catalogo)})
@@ -415,7 +421,7 @@ async function guardar(){if(ocupado.value)return;ocupado.value=true;errorForm.va
  if(cooperativaSesion.value)delete datos.cooperativa_id
  if(tab.value==='grupos-bus')datos.bus_ids=datos.activo?busesSeleccionados.value:[]
  if(tab.value==='frecuencias'&&!datos.fecha_inicio)datos.fecha_inicio=null
- if(tab.value==='rutas')datos.paradas=paradas.value.map(p=>({ciudad:p.ciudad,minutos:Number(p.minutos),proporcion_tarifa:Number(p.proporcion_tarifa)}))
+ if(tab.value==='rutas')datos.paradas=paradas.value.map(p=>({ciudad:p.ciudad,minutos:Number(p.horas)*60+Number(p.minutos),proporcion_tarifa:Number(p.porcentaje_tarifa)/100}))
  const singleton=identidadUnica.value
  const resultado=await request(`/${tab.value}${edicion.value&&!singleton?`/${edicion.value}`:''}`,{method:singleton||edicion.value?'PUT':'POST',body:JSON.stringify(datos)})
  if(tab.value==='configuracion')await app.cargar()
@@ -504,11 +510,14 @@ function detalle(item){return tab.value==='buses'?`${nombreRelacion('cooperativa
   </div>
 </template>
 <template v-else>
-<div class="toolbar"><div class="search-control"><AppIcon name="search" :size="17"/><input v-model="buscar" class="control" :aria-label="`Buscar en ${titulos[tab]}`" placeholder="Buscar en los registros…"></div><div class="toolbar-controls"><label v-if="tab==='jornadas'" class="form-field">Fecha de trabajo<input v-model="fecha" type="date" @change="fecha&&cargar()"></label><span class="small muted">{{ filtrados.length }} registros</span><button class="icon-button" :disabled="cargando" aria-label="Actualizar registros" @click="cargar"><AppIcon name="refresh"/></button></div></div>
-<p v-if="tab==='jornadas'" class="small muted">Una salida por bus y día. Registra una jornada sin frecuencia para indicar un día de parada.</p>
+<div class="toolbar"><div class="search-control"><AppIcon name="search" :size="17"/><input v-model="buscar" class="control" :aria-label="`Buscar en ${titulos[tab]}`" placeholder="Buscar en los registros…"></div><div class="toolbar-controls"><label v-if="tab==='jornadas'" class="form-field">Desde<input v-model="fecha" type="date" @change="fecha&&cargar()"></label><label v-if="tab==='jornadas'" class="form-field">Días a mostrar<select v-model.number="diasHoja" @change="fecha&&cargar()"><option :value="2">2 días</option><option :value="7">7 días</option><option :value="14">14 días</option></select></label><span class="small muted">{{ tab==='jornadas'?`${items.length} asignaciones`:`${filtrados.length} registros` }}</span><button class="icon-button" :disabled="cargando" aria-label="Actualizar registros" @click="cargar"><AppIcon name="refresh"/></button></div></div>
+<p v-if="tab==='jornadas'" class="small muted">Cada fila corresponde a una ruta y horario; las columnas muestran las fechas. Los días de parada aparecen al final. Las asignaciones automáticas están identificadas.</p>
+<HojaTrabajo v-if="tab==='jornadas'" :jornadas="items" :opciones="relaciones" :inicio="fecha" :dias="diasHoja" :buscar="buscar" :cargando="cargando" @actualizar="recargarPlan" @eliminar="confirmar=$event;errorForm=''"/>
+<template v-else>
 <section class="card"><div v-if="cargando" class="loading-state" role="status">Cargando registros…</div><div v-else-if="!filtrados.length" class="empty-state"><AppIcon name="search" :size="32"/><h3>{{ buscar?'No hay coincidencias':'Todavía no hay registros' }}</h3><p>{{ buscar?'Prueba con otro nombre o placa.':'Crea el primer registro para comenzar.' }}</p></div>
-<div v-else class="table-scroll"><table class="data-table"><thead><tr><th>{{ tab==='buses'?'Unidad':'Registro' }}</th><th>Información</th><th>{{ tab==='jornadas'?'Asignación':'Estado' }}</th><th>Acciones</th></tr></thead><tbody><tr v-for="item in filas" :key="item.id"><td><RouterLink v-if="tab==='grupos-bus'&&!admin" class="grupo-enlace" :to="{name:'grupo-flota',params:{id:item.id}}">{{ principal(item) }}</RouterLink><strong v-else>{{ principal(item) }}</strong><small>{{ detalle(item) }}</small></td><td><template v-if="tab==='buses'"><strong>{{ item.capacidad_asientos }} asientos</strong><small>{{ item.chasis||'Chasis sin registrar' }} · {{ item.carroceria||'Carrocería sin registrar' }}</small><small v-if="item.modelo_id">{{ nombreRelacion('modelos',item.modelo_id) }}</small><small v-if="item.grupo_id">{{ nombreRelacion('grupos',item.grupo_id) }}</small></template><template v-else-if="tab==='frecuencias'"><strong class="numeric">{{ item.hora_salida?.slice(0,5) }}</strong><small>USD {{ item.precio.toFixed(2) }}</small></template><template v-else-if="tab==='rutas'"><strong>{{ item.duracion_estimada_horas }} horas</strong><small>{{ item.paradas?.map(p=>p.ciudad).join(' · ')||'Recorrido directo' }}</small></template><template v-else-if="tab==='jornadas'"><strong>{{ item.frecuencia_id?`${relaciones.frecuencias.find(f=>f.id===item.frecuencia_id)?.hora_salida?.slice(0,5)||'Frecuencia #'+item.frecuencia_id}`:'Día de parada' }}</strong></template><template v-else-if="tab==='oficinistas'">{{ item.correo }}</template><template v-else-if="tab==='ciudades'">{{ item.provincia || item.provincia_id }}</template><template v-else-if="tab==='modelos-bus'"><strong>{{ item.capacidad_asientos }} asientos</strong><small>{{ [item.chasis,item.carroceria].filter(Boolean).join(' · ') }}</small></template><template v-else-if="tab==='grupos-bus'">{{ nombreRelacion('cooperativas',item.cooperativa_id) }}</template><template v-else><img v-if="item.logo_url" class="logo-cooperativa" :src="item.logo_url" alt="Logo" referrerpolicy="no-referrer"><span class="color-swatch" :style="{background:item.color_principal||'#185a4d'}"></span>{{ item.color_principal||'Sin color' }}<small v-if="item.correo_contacto">{{ item.correo_contacto }}</small><small v-if="item.direccion">{{ item.direccion }}</small></template></td><td><span class="status-badge" :class="item.activo===false?'danger':'success'"><i></i>{{ tab==='jornadas'?(item.frecuencia_id?'Salida asignada':'Parada'):item.activo===false?'Inactivo':'Activo' }}</span></td><td><div class="table-actions"><button v-if="tab==='ciudades'" type="button" class="btn-secondary" @click="abrirImagenCiudad(item)">{{ item.tiene_imagen ? 'Cambiar imagen' : 'Adjuntar imagen' }}</button><span v-if="!puedeEditar(item)" class="muted">{{ item.base ? 'Catálogo base' : 'Solo consulta' }}</span><button v-if="tab==='cooperativas'" class="btn-quiet" @click="verFicha(item)">Ver ficha</button><button v-if="tab!=='jornadas'&&puedeEditar(item)" class="btn-secondary" :disabled="!identidadUnica&&!!errorApoyo" @click="nuevo(item)">Editar</button><button v-if="!identidadUnica&&item.activo!==false&&puedeEditar(item)" class="btn-quiet" @click="confirmar=item;errorForm=''">{{ tab==='jornadas'?'Eliminar':tab==='cooperativas'?'Dar de baja':'Desactivar' }}</button></div></td></tr></tbody></table></div></section>
+<div v-else class="table-scroll"><table class="data-table"><thead><tr><th>{{ tab==='buses'?'Unidad':'Registro' }}</th><th>Información</th><th>{{ tab==='jornadas'?'Asignación':'Estado' }}</th><th>Acciones</th></tr></thead><tbody><tr v-for="item in filas" :key="item.id"><td><button v-if="tab==='grupos-bus'&&!admin" type="button" class="btn-quiet grupo-enlace" @click="nuevo(item)">{{ principal(item) }}</button><strong v-else>{{ principal(item) }}</strong><small>{{ detalle(item) }}</small></td><td><template v-if="tab==='buses'"><strong>{{ item.capacidad_asientos }} asientos</strong><small>{{ item.chasis||'Chasis sin registrar' }} · {{ item.carroceria||'Carrocería sin registrar' }}</small><small v-if="item.modelo_id">{{ nombreRelacion('modelos',item.modelo_id) }}</small><small v-if="item.grupo_id">{{ nombreRelacion('grupos',item.grupo_id) }}</small></template><template v-else-if="tab==='frecuencias'"><strong class="numeric">{{ item.hora_salida?.slice(0,5) }}</strong><small>USD {{ item.precio.toFixed(2) }}</small></template><template v-else-if="tab==='rutas'"><strong>{{ item.duracion_estimada_horas }} horas</strong><small>{{ item.paradas?.map(p=>p.ciudad).join(' · ')||'Recorrido directo' }}</small></template><template v-else-if="tab==='jornadas'"><strong>{{ item.frecuencia_id?`${relaciones.frecuencias.find(f=>f.id===item.frecuencia_id)?.hora_salida?.slice(0,5)||'Frecuencia #'+item.frecuencia_id}`:'Día de parada' }}</strong></template><template v-else-if="tab==='oficinistas'">{{ item.correo }}</template><template v-else-if="tab==='ciudades'">{{ item.provincia || item.provincia_id }}</template><template v-else-if="['modelos-bus','plantillas-bus'].includes(tab)"><strong>{{ item.capacidad_asientos }} asientos</strong><small>{{ tab==='plantillas-bus'?`${item.distribucion?.pisos||1} piso(s) · ${item.distribucion?.servicios?.length||0} servicios`:[item.chasis,item.carroceria].filter(Boolean).join(' · ') }}</small></template><template v-else-if="tab==='grupos-bus'">{{ nombreRelacion('cooperativas',item.cooperativa_id) }}</template><template v-else><img v-if="item.logo_url" class="logo-cooperativa" :src="item.logo_url" alt="Logo" referrerpolicy="no-referrer"><span class="color-swatch" :style="{background:item.color_principal||'#185a4d'}"></span>{{ item.color_principal||'Sin color' }}<small v-if="item.correo_contacto">{{ item.correo_contacto }}</small><small v-if="item.direccion">{{ item.direccion }}</small></template></td><td><span class="status-badge" :class="item.activo===false?'danger':'success'"><i></i>{{ tab==='jornadas'?(item.frecuencia_id?'Salida asignada':'Parada'):item.activo===false?'Inactivo':'Activo' }}</span></td><td><div class="table-actions"><button v-if="tab==='ciudades'" type="button" class="btn-secondary" @click="abrirImagenCiudad(item)">{{ item.tiene_imagen ? 'Cambiar imagen' : 'Adjuntar imagen' }}</button><span v-if="!puedeEditar(item)" class="muted">{{ item.base ? 'Catálogo base' : 'Solo consulta' }}</span><button v-if="tab==='cooperativas'" class="btn-quiet" @click="verFicha(item)">Ver ficha</button><button v-if="tab!=='jornadas'&&puedeEditar(item)" class="btn-secondary" :disabled="!identidadUnica&&!!errorApoyo" @click="nuevo(item)">Editar</button><button v-if="!identidadUnica&&item.activo!==false&&puedeEditar(item)" class="btn-quiet" @click="confirmar=item;errorForm=''">{{ tab==='jornadas'?'Eliminar':tab==='cooperativas'?'Dar de baja':'Desactivar' }}</button></div></td></tr></tbody></table></div></section>
 <div v-if="paginas>1" class="toolbar" style="margin-top:16px"><span class="small muted">Página {{ pagina }} de {{ paginas }}</span><div class="toolbar-controls"><button class="btn-secondary" :disabled="pagina===1" @click="pagina--">Anterior</button><button class="btn-secondary" :disabled="pagina===paginas" @click="pagina++">Siguiente</button></div></div>
+</template>
 </template>
 <AppModal :abierto="modal" :titulo="tituloModal" :ocupado="ocupado||guardandoPlantilla||leyendoLogo" ancho @cerrar="modal=false">
 <form :novalidate="formularioCoop" @submit.prevent="enviarFormulario">
@@ -535,7 +544,7 @@ function detalle(item){return tab.value==='buses'?`${nombreRelacion('cooperativa
   <strong>{{ label }}</strong>
   <small v-if="tab==='modelos-bus'">Esta distribución se propone al seleccionar el modelo.</small>
   <small v-if="tab==='buses'">{{ form.plantilla_id?'El diseño parte de la plantilla seleccionada.':form.modelo_id?'El diseño parte de la distribución predeterminada del modelo.':'Configura una distribución para esta unidad.' }} Los ajustes se guardan en este bus.</small>
-  <EditorDistribucion :model-value="form.distribucion" :capacidad="capacidadMapa" :vip="vipMapa" @update:model-value="actualizarDistribucion"/>
+  <EditorDistribucion v-if="modal" :model-value="form.distribucion" :capacidad="capacidadMapa" :vip="vipMapa" @update:model-value="actualizarDistribucion"/>
   <button v-if="tab==='buses'&&capacidadMapa&&!creandoPlantilla" type="button" class="btn-secondary" @click="creandoPlantilla=true">Guardar diseño como plantilla</button>
   <div v-if="tab==='buses'&&creandoPlantilla" class="form-field">
     <input v-model.trim="nombrePlantilla" aria-label="Nombre de la plantilla nueva" placeholder="Nombre de la plantilla" maxlength="100">
@@ -592,7 +601,7 @@ function detalle(item){return tab.value==='buses'?`${nombreRelacion('cooperativa
   <div><dt>Estado inicial</dt><dd>{{ form.activo?'Activa':'Inactiva' }}</dd></div>
 </dl>
 <p v-if="altaCooperativa&&etapaCoop===2" class="information-note full-width">Al crear la cooperativa se generarán su correo de acceso y su contraseña inicial.</p>
-<div v-if="tab==='rutas'" class="full-width"><div class="toolbar"><h3 style="font-size:13px;margin:0">Paradas intermedias</h3><button type="button" class="btn-secondary" @click="paradas.push(nuevaParada())">Añadir parada</button></div><div v-for="(p,i) in paradas" :key="p.clave" class="stop-row"><SelectorDestino v-if="modal" v-model="p.ciudad" :etiqueta="`Ciudad de la parada ${i+1}`" :catalogo="catalogoCiudades" :valor-anterior="p.anterior" compacto/><label class="form-field">Minutos desde origen<input v-model="p.minutos" type="number" min="1" required></label><label class="form-field">Proporción de tarifa<input v-model="p.proporcion_tarifa" type="number" min="0.001" max="0.999" step="0.001" required><small>0.25 equivale al 25% acumulado.</small></label><button class="btn-quiet" type="button" :aria-label="`Quitar parada ${i+1}`" @click="paradas.splice(i,1)">Quitar</button></div><p v-if="!paradas.length" class="small muted">Sin paradas: recorrido directo.</p></div>
+<div v-if="tab==='rutas'" class="full-width"><div class="toolbar"><h3 style="font-size:13px;margin:0">Paradas intermedias</h3><button type="button" class="btn-secondary" @click="paradas.push(nuevaParada())">Añadir parada</button></div><div v-for="(p,i) in paradas" :key="p.clave" class="stop-row"><SelectorDestino v-if="modal" v-model="p.ciudad" :etiqueta="`Ciudad de la parada ${i+1}`" :catalogo="catalogoCiudades" :valor-anterior="p.anterior" compacto/><fieldset class="tiempo-parada"><legend>Tiempo desde origen</legend><label class="form-field">Horas<input v-model="p.horas" :aria-label="`Horas desde origen, parada ${i+1}`" type="number" min="0" max="47" step="1" required></label><label class="form-field">Minutos<input v-model="p.minutos" :aria-label="`Minutos desde origen, parada ${i+1}`" type="number" :min="Number(p.horas)>0?0:1" max="59" step="1" required></label></fieldset><label class="form-field">Tarifa acumulada (%)<input v-model="p.porcentaje_tarifa" :aria-label="`Porcentaje de tarifa, parada ${i+1}`" type="number" min="0.1" max="99.9" step="0.1" required><small>Ingresa el porcentaje acumulado desde el origen. Por ejemplo: 25 para 25 %.</small></label><button class="btn-quiet" type="button" :aria-label="`Quitar parada ${i+1}`" @click="paradas.splice(i,1)">Quitar</button></div><p v-if="!paradas.length" class="small muted">Sin paradas: recorrido directo.</p></div>
 </div>
 <aside v-if="datosBus" aria-label="Vista previa de la fotografía">
   <SelectorImagen v-if="modal" v-model="form.fotografia_url" etiqueta="Fotografía del bus (opcional)" amplia @leyendo="leyendoLogo=$event"/>
@@ -684,7 +693,7 @@ function detalle(item){return tab.value==='buses'?`${nombreRelacion('cooperativa
   </template>
 </AppModal>
 </PanelLayout></template>
-<style scoped>.color-swatch{display:inline-block;width:13px;height:13px;border:1px solid var(--border);border-radius:3px;vertical-align:-2px;margin-right:8px}.stop-row{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:12px;margin-bottom:16px;border:1px solid var(--border);border-radius:6px;padding:14px}.stop-row .btn-quiet{align-self:start;margin-top:20px}@media(max-width:760px){.stop-row{grid-template-columns:1fr}.stop-row .btn-quiet{margin:0}}
+<style scoped>.color-swatch{display:inline-block;width:13px;height:13px;border:1px solid var(--border);border-radius:3px;vertical-align:-2px;margin-right:8px}.stop-row{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:12px;margin-bottom:16px;border:1px solid var(--border);border-radius:6px;padding:14px}.tiempo-parada{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0;padding:0;border:0;min-width:0}.tiempo-parada legend{font-size:12px;font-weight:650;margin-bottom:8px}.stop-row .btn-quiet{align-self:start;margin-top:20px}@media(max-width:760px){.stop-row{grid-template-columns:1fr}.stop-row .btn-quiet{margin:0}}
 .logo-cooperativa { display: block; width: 48px; height: 48px; object-fit: contain; margin-bottom: 8px }
 .credenciales>div { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px }
 .credenciales dd { width: 100%; text-align: left; overflow-wrap: anywhere }

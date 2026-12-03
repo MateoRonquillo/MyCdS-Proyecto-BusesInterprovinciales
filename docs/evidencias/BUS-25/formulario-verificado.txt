@@ -1,0 +1,60 @@
+Attached forms section
+								565 container
+									566 button BUS - Propuesta de cambio técnico Internal Submitted
+										567 text BUS - Propuesta de cambio técnico
+										568 text Internal
+										569 text Submitted
+									570 pop up button (collapsed) Actions, Secondary Actions: Expand
+									571 button Collapse form BUS - Propuesta de cambio técnico
+									593 text Complete este formulario para proponer, analizar y planificar cambios técnicos en el sistema de Buses Interprovinciales, considerando los componentes afectados, los riesgos, las pruebas y el plan de reversión.
+									594 text Solicitud de origen
+									595 text Indique el identificador de la solicitud relacionada, por ejemplo, BUS-15, si existe.
+									596 text BUS-25
+									597 text Justificación técnica
+									598 text Explique las razones técnicas que justifican el cambio propuesto.
+									599 container
+										600 text Preparar release/v1.3.0 desde origin/develop 744ff9101c10a501ffa9171ef9b6c544e42a15b3, que integra BUS-20, BUS-21, BUS-23 y BUS-24. Alinear metadatos API/frontend/lockfile/CITATION en 1.3.0, actualizar README/changelog y procedimiento de release, incluir las regresiones BUS-24 en el job MySQL de CI y crear commits de preparación revisables. La versión continúa en preparación, sin tag ni publicación.
+									601 text Componente afectado
+									602 text Seleccione todos los componentes del sistema que podrían verse afectados por el cambio.
+									603 text Frontend (Vue.js), Backend (FastAPI), CI/CD (GitHub Actions), Documentación
+									604 text Entorno afectado
+									605 text Seleccione el entorno principal en el que se realizará o aplicará el cambio.
+									606 text Desarrollo
+									607 text Versión afectada
+									608 text Indique la versión actual del software afectada por el cambio, si se conoce.
+									609 text 1.3.0 candidata · base develop 744ff91 (metadatos previos 1.2.1)
+									610 text Dependencias e impacto técnico
+									611 text Identifique las dependencias, servicios, componentes y funcionalidades que podrían verse afectados.
+									612 container
+										613 text Depende de develop 744ff91, Python 3.12, Node 22, MySQL 8, Docker y GitHub Actions. No cambia dependencias ni añade migraciones: conserva el esquema hasta b10000000024. Destinos de integración final: main y develop según Gitflow, tras dos revisiones y autorización reales. Responsable técnico previsto y asignado en Jira: Mateo Ronquillo. Bloqueo del formulario: Responsable técnico muestra No options; la selección queda pendiente hasta que el catálogo ofrezca valores. Estimación propuesta de 2 horas, sin imputar tiempo ejecutado.
+									614 text Riesgos técnicos identificados
+									615 text Describa los posibles fallos, vulnerabilidades, incompatibilidades o pérdidas de información asociados al cambio.
+									616 container
+										617 text Riesgo bajo e impacto localizado de la preparación: incoherencia de versiones, notas desactualizadas o selector de pruebas CI incorrecto. Se conservan dependencias y lógica. La publicación posterior requiere verificar compatibilidad de migraciones, HTTPS, correo y Wallet, ensayo de respaldo y aceptación operativa. No hay ventana productiva ni aprobación registrada por esta preparación.
+									618 text Plan de implementación
+									619 text Detalle los pasos técnicos necesarios para desarrollar, integrar y desplegar el cambio.
+									620 container
+										621 content list
+											622 container
+												623 AXListMarker 1.
+												624 text Registrar BUS-25 y formulario. 2) Actualizar API, paquete, lockfile y cita a 1.3.0, dejando la fecha real de publicación pendiente. 3) Documentar cambios integrados, compatibilidad, validación y reversión. 4) Incluir pruebas BUS-24 en el job MySQL de CI. 5) Ejecutar verificaciones aisladas y guardar informes. 6) Crear commits revisables y preparar la integración de release/v1.3.0 a main y develop.
+									625 text Plan de pruebas
+									626 text Describa las pruebas unitarias, de integración, funcionales o de regresión necesarias para validar el cambio.
+									627 container
+										628 text Comprobar igualdad de versiones y dependencias sin cambios, OpenAPI 1.3.0, sintaxis y enlaces de documentación. Ejecutar suites backend SQLite/MySQL, migraciones históricas y con datos heredados en bases desechables, instalación/pruebas/compilación frontend y validación Compose. Conservar informes de esta candidata y registrar CI del SHA final cuando se publique la rama. No reiniciar la demo activa. La prueba física de cámara con QR de Wallet y aceptación operativa quedan pendientes.
+									629 text Plan de reversión (rollback)
+									630 text Describa los pasos necesarios para restaurar el estado anterior del sistema si la implementación falla.
+									631 container
+										632 text Revertir los commits de metadatos, CI y documentación para deshacer esta preparación; BUS-25 no agrega DDL. Antes de un despliegue autorizado, identificar imágenes previas, respaldar base/configuración y ensayar restauración. Para revertir funcionalidades acumuladas desde 1.2.1, revisar migraciones BUS-20/21/24 y restaurar un respaldo probado si la imagen anterior no admite el esquema. Conservar volúmenes, sin downgrade general ni eliminación de datos.
+									633 text Criterios de aceptación
+									634 text Establezca las condiciones verificables que debe cumplir el cambio para considerarse exitoso.
+									635 container
+										636 text API, frontend, lockfile y cita muestran 1.3.0; dependencias conservadas; README/changelog/procedimiento trazables a 744ff91; pruebas y compilación correctas con evidencias de esta candidata; formulario enviado y verificado con cualquier bloqueo declarado; commits de preparación creados en release/v1.3.0. La preparación no equivale a autorización, fusión, tag o publicación de 1.3.0.
+									637 text Tiempo estimado de implementación (horas)
+									638 text Indique la cantidad estimada de horas necesarias para implementar el cambio.
+									639 text 2
+									640 text Responsable técnico
+									641 text Seleccione al desarrollador responsable de implementar y verificar el cambio.
+									642 text Enlace a GitHub o Pull Request
+									643 text Proporcione el enlace a la incidencia, rama o Pull Request de GitHub relacionado con el cambio, si existe.
+									572 link Description: https://github.com/MateoRonquillo/MyCdS-Proyecto-BusesInterprovinciales﻿ , (opens new window), Value: github.com/MateoRonquillo/MyCdS-Proyecto-BusesInterprovinciales

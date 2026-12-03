@@ -26,7 +26,7 @@ El límite es 2 MB decodificados y 16 millones de píxeles; solo PNG/JPEG reales
 | `POST /tarifas/calcular` | Precio por tramo y tipo calculado en servidor |
 | `/pagos` | Registro y consulta según propiedad; revisión solo admin/oficinista |
 | `GET /pagos/{id}/comprobante` | Archivo privado para propietario u oficina |
-| `GET /boletos/{reserva_id}/descarga` | Boleto HTML descargable, solo autorizado |
+| `GET /boletos/{reserva_id}/descarga` | Boleto PDF descargable, solo autorizado |
 | `GET /boletos/{reserva_id}/qr` | QR PNG, solo autorizado |
 | `POST /boletos/validar` | Consulta de validez de abordaje sin consumir el boleto |
 | `POST /boletos/abordar` | Registro persistente de acceso, único por boleto |

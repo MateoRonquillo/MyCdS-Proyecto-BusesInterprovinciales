@@ -48,6 +48,7 @@ const fotoVisible = computed(() => props.viaje.fotografia_url && props.viaje.fot
       <span v-else class="coop-logo" aria-hidden="true">{{ iniciales }}</span>
       <div>
         <strong>{{ viaje.cooperativa.nombre }}</strong>
+        <small v-if="viaje.patrocinado" class="patrocinio">Patrocinada</small>
         <small v-if="tipoViaje">{{ tipoViaje }}</small>
       </div>
     </header>
@@ -104,6 +105,7 @@ const fotoVisible = computed(() => props.viaje.fotografia_url && props.viaje.fot
 .coop-logo { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; background: var(--coop); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
 img.coop-logo { object-fit: contain; background: var(--surface-soft); }
 .viaje-coop strong { display: block; font-size: 13px; color: var(--text); line-height: 1.25; }
+.viaje-coop .patrocinio { display:block; margin-top:4px; color:var(--brand); font-weight:700; }
 .viaje-coop small { font-size: 11px; color: var(--muted); }
 .viaje-horario { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; }
 .viaje-horario b { display: block; font-family: var(--font-ui); font-size: 21px; color: var(--text); letter-spacing: -.03em; }

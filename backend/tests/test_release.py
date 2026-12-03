@@ -18,7 +18,7 @@ from app.api.routes import reservas as reservas_route
 from app.api.routes.boletos import entregar_boletos
 from app.db.database import Base, get_db
 from app.main import create_app
-from app.models.core_models import Abordaje, Boleto, Bus, Cooperativa, Frecuencia, Parada, Reserva, Ruta, Usuario
+from app.models.core_models import Abordaje, Boleto, Bus, Cooperativa, Frecuencia, Jornada, Parada, Reserva, Ruta, Usuario
 from app.services.operacion import hoy
 
 
@@ -141,7 +141,7 @@ def test_chofer_vende_para_sus_salidas_del_dia(entorno, monkeypatch):
     assert c.post(url, json=datos).status_code == 201
     ahora = datetime.combine(inicio, time(20))
     assert c.get(url).json()[0]["estado"] == "FINALIZADA"
-    assert c.post(url, json={**datos, "clave_operacion": "venta-del-dia-prueba-002"}).status_code == 201
+    assert c.post(url, json={**datos, "clave_operacion": "venta-del-dia-prueba-002"}).status_code == 409
 
 
 def test_consulta_pasajero_por_cedula_para_cliente_y_ventanilla(entorno):
@@ -936,15 +936,14 @@ def test_promocion_pagada_se_publica_solo_despues_de_revision(entorno):
     assert c.get(f"/api/v1/promociones/{id_promo}/comprobante").json()["comprobante"] == recibo["comprobante"]
     assert c.patch(f"/api/v1/promociones/{id_promo}", json={"estado": "APROBADA"}).status_code == 422
     assert c.patch(f"/api/v1/promociones/{id_promo}", json={"estado": "APROBADA", "comprobante_verificado": True}).status_code == 200
-    assert c.get("/api/v1/rutas-destacadas").json() == [
-        {"origen": "Quito", "destino": "Cuenca", "cooperativa_id": 1, "cooperativa": "Cooperativa A"}
-    ]
+    assert c.get("/api/v1/rutas-destacadas").json() == []
+    assert c.get('/api/v1/viajes', params={'origen':'Quito','destino':'Cuenca','fecha':str(hoy())}).json()['items'][0]['patrocinado']
     cuenca = next(c for c in c.get("/api/v1/ciudades").json() if c["base"] and c["nombre"] == "Cuenca")
     imagen_url = f"/api/v1/ciudades/{cuenca['id']}/imagen"
     assert c.put(imagen_url, json={"imagen": "data:image/png;base64,AA=="}).status_code == 422
     assert c.put(imagen_url, json={"imagen": imagen()}).status_code == 204
     assert c.get(imagen_url).headers["content-type"] == "image/png"
-    assert c.get("/api/v1/rutas-destacadas").json()[0]["imagen_ciudad_id"] == cuenca["id"]
+    assert c.get("/api/v1/rutas-destacadas").json() == []
     estado["usuario"] = 4
     assert c.put(imagen_url, json={"imagen": None}).status_code == 403
     estado["usuario"] = 5
@@ -954,19 +953,253 @@ def test_promocion_pagada_se_publica_solo_despues_de_revision(entorno):
     assert c.get("/api/v1/rutas-destacadas").json() == []
 
 
-def test_publicacion_directa_muestra_imagen_y_respeta_vigencia(entorno):
+def test_publicacion_por_cooperativa_respeta_vigencia(entorno):
     c, _, estado = entorno
-    datos = {"ruta_id": 1, "cooperativa_id": 1, "desde": str(hoy()), "hasta": str(hoy()), "imagen": imagen()}
+    datos = {"ruta_ids": [1], "cooperativa_id": 1, "desde": str(hoy()), "hasta": str(hoy())}
     url = "/api/v1/promociones/publicar"
     estado["usuario"] = 4
     assert c.post(url, json=datos).status_code == 403
     estado["usuario"] = 5
-    assert any(r["ruta_id"] == 1 for r in c.get("/api/v1/promociones/rutas").json())
     assert c.post(url, json={**datos, "cooperativa_id": 2}).status_code == 422
+    assert c.post(url, json={**datos, "hasta": str(hoy()+timedelta(days=30))}).status_code == 422
     resultado = c.post(url, json=datos)
     assert resultado.status_code == 201
-    identificador = resultado.json()["id"]
-    assert c.get("/api/v1/rutas-destacadas").json()[0]["imagen_promocion_id"] == identificador
-    assert c.get(f"/api/v1/promociones/{identificador}/imagen").headers["content-type"] == "image/png"
+    assert resultado.json()['cooperativa_id'] == 1
+    identificador = resultado.json()['rutas'][0]['id']
+    assert c.get('/api/v1/promociones').json()[0]['cooperativa_id'] == 1
+    assert c.get("/api/v1/rutas-destacadas").json() == []
     assert c.patch(f"/api/v1/promociones/{identificador}", json={"estado": "RETIRADA", "motivo": "Fin"}).status_code == 200
-    assert c.get(f"/api/v1/promociones/{identificador}/imagen").status_code == 404
+
+
+def test_mi_flota_grupos_plantillas_y_frecuencias_aislados_por_cooperativa(entorno):
+    from app.models.core_models import GrupoBus, PlantillaBus
+    c, sessions, estado = entorno
+    with sessions() as db:
+        db.get(Ruta, 1).cooperativa_id = 1
+        db.add(Bus(id=3, placa="AAA-0003", numero_disco="3", cooperativa_id=1, capacidad_asientos=10))
+        ajeno = GrupoBus(nombre="Grupo ajeno", cooperativa_id=2)
+        plantilla_ajena = PlantillaBus(nombre="Plantilla ajena", cooperativa_id=2, capacidad_asientos=10, chasis="", carroceria="", asientos_vip="")
+        db.add_all([ajeno, plantilla_ajena])
+        db.commit()
+        ajeno_id, plantilla_ajena_id = ajeno.id, plantilla_ajena.id
+    estado["usuario"] = 4
+    grupos = "/api/v1/grupos-bus"
+    plantillas = "/api/v1/plantillas-bus"
+    assert c.post(grupos, json={"nombre": "Mezclado", "bus_ids": [1, 2]}).status_code == 422
+    grupo = c.post(grupos, json={"nombre": "Grupo propio", "bus_ids": [1, 3]})
+    assert grupo.status_code == 201
+    grupo_id = grupo.json()["id"]
+    buses = c.get("/api/v1/buses").json()
+    assert {b["id"] for b in buses if b["grupo_id"] == grupo_id} == {1, 3}
+    assert ajeno_id not in {g["id"] for g in c.get(grupos).json()}
+    assert c.put(f"{grupos}/{ajeno_id}", json={"nombre": "Intento ajeno"}).status_code == 403
+    diseno = {"pisos": 2, "tipos": ["Accesible"],
+              "asientos": [{"piso": 1, "tipo": "Normal"}, {"piso": 2, "tipo": "VIP"}, {"piso": 2, "tipo": "Accesible"}],
+              "servicios": [{"piso": 2, "tipo": "Baño", "zona": "Parte trasera"}]}
+    plantilla = c.post(plantillas, json={"nombre": "Dos pisos", "capacidad_asientos": 3, "distribucion": diseno})
+    assert plantilla.status_code == 201
+    recuperada = next(p for p in c.get(plantillas).json() if p["id"] == plantilla.json()["id"])
+    assert recuperada["distribucion"] == diseno
+    assert recuperada["asientos_vip"] == "2"
+    opciones = c.get('/api/v1/panel/opciones').json()
+    assert {g['id'] for g in opciones['grupos']} == {grupo_id}
+    assert {p['id'] for p in opciones['plantillas']} == {plantilla.json()['id']}
+    assert opciones['plantillas'][0]['distribucion'] == diseno
+    assert {b['id'] for b in opciones['buses'] if b['grupo_id'] == grupo_id} == {1, 3}
+    assert plantilla_ajena_id not in {p["id"] for p in c.get(plantillas).json()}
+    assert c.put(f"{plantillas}/{plantilla_ajena_id}", json={"nombre": "Ajena", "capacidad_asientos": 10}).status_code == 403
+    frecuencia = c.post("/api/v1/frecuencias", json={"ruta_id": 1, "bus_id": 1, "grupo_id": grupo_id,
+                       "fecha_inicio": str(hoy()), "hora_salida": "13:00", "precio": 20, "resolucion_ant": "DEMO BUS-20"})
+    assert frecuencia.status_code == 201
+    assert frecuencia.json()["grupo_id"] == grupo_id
+    estado["usuario"] = 1
+    assert c.get(grupos).status_code == 403
+    assert c.post(plantillas, json={"nombre": "No autorizado", "capacidad_asientos": 2}).status_code == 403
+    estado['usuario'] = 3
+    opciones_personal = c.get('/api/v1/panel/opciones').json()
+    assert opciones_personal['grupos'] == opciones_personal['plantillas'] == []
+
+
+def preparar_circuito_reemplazo(entorno):
+    from app.models.core_models import GrupoBus
+    c, sessions, estado = entorno
+    with sessions() as db:
+        db.add(GrupoBus(id=9, nombre='Circuito ida y vuelta', cooperativa_id=1))
+        db.flush()
+        db.get(Bus, 1).grupo_id = 9
+        db.add_all([Bus(id=i, placa=f'AAA-000{i}', numero_disco=str(i), cooperativa_id=1,
+                        grupo_id=9, capacidad_asientos=10) for i in (3, 4, 5)])
+        db.add(Ruta(id=2, origen='Cuenca', destino='Quito', duracion_estimada_horas=8, cooperativa_id=1))
+        db.flush()
+        db.add_all([Frecuencia(id=10, ruta_id=1, bus_id=1, grupo_id=9, fecha_inicio=hoy(), hora_salida=time(8), precio=20, resolucion_ant='TEST IDA'),
+                    Frecuencia(id=11, ruta_id=2, bus_id=3, grupo_id=9, fecha_inicio=hoy(), hora_salida=time(10), precio=20, resolucion_ant='TEST VUELTA')])
+        db.commit()
+    estado['usuario'] = 4
+    return c, sessions, estado
+
+
+def test_reemplazo_ida_vuelta_conserva_diagonal_paradas_y_futuro(entorno):
+    from app.services.operacion import jornadas_automaticas
+    c, sessions, _ = preparar_circuito_reemplazo(entorno)
+    inicio = hoy()
+    assert c.post('/api/v1/jornadas/rotacion', params={'grupo_id':9,'fecha':str(inicio),'dias':5}).status_code == 200
+    antes = c.get('/api/v1/jornadas', params={'fecha':str(inicio),'dias':5}).json()
+    reemplazo = c.post('/api/v1/jornadas/reemplazo', json={'frecuencia_id':10,'fecha':str(inicio),'esperado_bus_id':1,'bus_id':4})
+    assert reemplazo.status_code == 200, reemplazo.text
+    assert reemplazo.json()['ida']['bus_id'] == reemplazo.json()['vuelta']['bus_id'] == 4
+    despues = c.get('/api/v1/jornadas', params={'fecha':str(inicio),'dias':5}).json()
+    registrados = [j for j in despues if not j.get('automatica')]
+    def asignado(datos, dia, frecuencia):
+        return next(j['bus_id'] for j in datos if j['fecha']==str(dia) and j['frecuencia_id']==frecuencia)
+    assert asignado(registrados, inicio, 10) == 4
+    assert asignado(registrados, inicio+timedelta(days=1), 11) == 4
+    assert any(j['bus_id']==4 and j['fecha']==str(inicio+timedelta(days=2)) and j['frecuencia_id'] is None for j in registrados)
+    # Las posiciones futuras de ambos vehículos se intercambian, sin perder filas.
+    for anterior in [j for j in antes if not j.get('automatica')]:
+        esperado = {1:4,4:1}.get(anterior['bus_id'], anterior['bus_id'])
+        assert any(j['fecha']==anterior['fecha'] and j['frecuencia_id']==anterior['frecuencia_id'] and j['bus_id']==esperado for j in registrados)
+    with sessions() as db:
+        assert (11,4) in jornadas_automaticas(db,9,inicio+timedelta(days=5))
+    # Un segundo envío con la versión vieja de la hoja se rechaza.
+    assert c.post('/api/v1/jornadas/reemplazo', json={'frecuencia_id':10,'fecha':str(inicio),'esperado_bus_id':1,'bus_id':4}).status_code == 409
+
+
+def test_reemplazo_rechaza_reservas_y_no_deja_cambios_parciales(entorno):
+    c, sessions, estado = preparar_circuito_reemplazo(entorno)
+    inicio = hoy()
+    assert c.post('/api/v1/jornadas/rotacion', params={'grupo_id':9,'fecha':str(inicio),'dias':5}).status_code == 200
+    with sessions() as db:
+        db.add(Reserva(usuario_id=1,frecuencia_id=11,bus_asignado_id=1,fecha_viaje=inicio+timedelta(days=1),asiento=1,
+                       origen_orden=0,destino_orden=1,precio=20,estado='PENDIENTE'))
+        db.commit()
+    antes = c.get('/api/v1/jornadas', params={'fecha':str(inicio),'dias':5}).json()
+    res = c.post('/api/v1/jornadas/reemplazo', json={'frecuencia_id':10,'fecha':str(inicio),'esperado_bus_id':1,'bus_id':4})
+    assert res.status_code == 409
+    assert c.get('/api/v1/jornadas', params={'fecha':str(inicio),'dias':5}).json() == antes
+    estado['usuario'] = 1
+    assert c.post('/api/v1/jornadas/reemplazo', json={'frecuencia_id':10,'fecha':str(inicio),'esperado_bus_id':1,'bus_id':4}).status_code == 403
+
+
+def test_regreso_explicito_y_rotacion_exige_pares_completos(entorno):
+    from app.models.core_models import GrupoBus
+    c, sessions, estado = entorno
+    with sessions() as db:
+        db.add(GrupoBus(id=9,nombre='Sin regreso',cooperativa_id=1))
+        db.flush()
+        db.get(Bus,1).grupo_id = 9
+        db.add(Bus(id=3,placa='AAA-0003',numero_disco='3',cooperativa_id=1,grupo_id=9,capacidad_asientos=10))
+        f=db.get(Frecuencia,1)
+        f.grupo_id=9
+        f.fecha_inicio=hoy()
+        db.commit()
+    estado['usuario']=4
+    assert c.post('/api/v1/jornadas/rotacion',params={'grupo_id':9,'fecha':str(hoy()),'dias':3}).status_code == 422
+    res=c.post('/api/v1/frecuencias/1/regreso',json={'hora_salida':'11:00','precio':20,'resolucion_ant':'TEST REGRESO'})
+    assert res.status_code == 201, res.text
+    vuelta=res.json()
+    opciones=c.get('/api/v1/panel/opciones').json()
+    par=next(circuito for circuito in opciones['circuitos'] if circuito['grupo_id']==9)['pares'][0]
+    assert par=={'ida_id':1,'vuelta_id':vuelta['id']}
+    rutas=c.get('/api/v1/rutas').json()
+    inversa=next(r for r in rutas if r['id']==vuelta['ruta_id'])
+    assert (inversa['origen'],inversa['destino'])==('Cuenca','Quito')
+    assert c.post('/api/v1/frecuencias/1/regreso',json={'hora_salida':'11:00','precio':20,'resolucion_ant':'OTRO REGRESO'}).status_code == 409
+    assert c.post('/api/v1/jornadas/rotacion',params={'grupo_id':9,'fecha':str(hoy()),'dias':3}).status_code == 200
+
+
+def test_paradas_en_intervalo_revierten_si_un_dia_esta_ocupado(entorno):
+    c, sessions, _ = preparar_circuito_reemplazo(entorno)
+    with sessions() as db:
+        db.add(Jornada(bus_id=4,frecuencia_id=10,fecha=hoy()+timedelta(days=1)))
+        db.commit()
+    res=c.post('/api/v1/jornadas/paradas',json={'bus_id':4,'fecha':str(hoy()),'dias':2})
+    assert res.status_code==409
+    with sessions() as db:
+        assert db.scalar(select(Jornada.id).where(Jornada.bus_id==4,Jornada.fecha==hoy())) is None
+    assert c.post('/api/v1/jornadas/paradas',json={'bus_id':2,'fecha':str(hoy()),'dias':2}).status_code==403
+
+
+def test_reemplazo_rechaza_bus_ocupado_y_reserva_futura_sin_tocar_columna(entorno):
+    c, sessions, _ = preparar_circuito_reemplazo(entorno)
+    inicio=hoy()
+    assert c.post('/api/v1/jornadas/rotacion',params={'grupo_id':9,'fecha':str(inicio),'dias':5}).status_code==200
+    datos={'frecuencia_id':10,'fecha':str(inicio),'esperado_bus_id':1,'bus_id':5}
+    assert c.post('/api/v1/jornadas/reemplazo',json=datos).status_code==409
+    assert c.post('/api/v1/jornadas/reemplazo',json={**datos,'bus_id':2}).status_code==422
+    with sessions() as db:
+        db.add(Reserva(usuario_id=1,frecuencia_id=10,bus_asignado_id=1,fecha_viaje=inicio+timedelta(days=4),asiento=1,
+                       origen_orden=0,destino_orden=1,precio=20,estado='PENDIENTE'))
+        db.commit()
+    antes=c.get('/api/v1/jornadas',params={'fecha':str(inicio),'dias':5}).json()
+    res=c.post('/api/v1/jornadas/reemplazo',json={**datos,'bus_id':4})
+    assert res.status_code==409
+    assert 'futura' in res.text
+    assert c.get('/api/v1/jornadas',params={'fecha':str(inicio),'dias':5}).json()==antes
+
+
+def test_registrar_bus_en_parada_dos_dias_es_idempotente(entorno):
+    c, sessions, _ = preparar_circuito_reemplazo(entorno)
+    datos={'bus_id':4,'fecha':str(hoy()),'dias':2}
+    assert c.post('/api/v1/jornadas/paradas',json=datos).status_code==201
+    assert c.post('/api/v1/jornadas/paradas',json=datos).status_code==201
+    with sessions() as db:
+        registros=list(db.scalars(select(Jornada).where(Jornada.bus_id==4)))
+        assert len(registros)==2
+        assert all(j.frecuencia_id is None for j in registros)
+
+
+def test_cooperativa_crea_ruta_propia_y_frecuencia_sin_acceso_a_rutas_ajenas(entorno):
+    from app.models.core_models import GrupoBus
+    c, sessions, estado = entorno
+    with sessions() as db:
+        db.add(GrupoBus(id=9, nombre='Grupo para ruta propia', cooperativa_id=1))
+        db.flush()
+        db.get(Bus, 1).grupo_id = 9
+        db.add(Ruta(id=2, origen='Guayaquil', destino='Loja', duracion_estimada_horas=6, cooperativa_id=2))
+        db.commit()
+    estado['usuario'] = 4
+    datos = {'origen':'Ambato','destino':'Quito','duracion_estimada_horas':2,'paradas':[]}
+    creada = c.post('/api/v1/rutas', json=datos)
+    assert creada.status_code == 201, creada.text
+    ruta = creada.json()
+    assert ruta['cooperativa_id'] == 1
+    assert ruta['id'] in {r['id'] for r in c.get('/api/v1/rutas').json()}
+    opciones = c.get('/api/v1/panel/opciones').json()
+    assert ruta['id'] in {r['id'] for r in opciones['rutas']}
+    assert 2 not in {r['id'] for r in opciones['rutas']}
+    frecuencia = {'ruta_id':ruta['id'],'bus_id':1,'grupo_id':9,'fecha_inicio':str(hoy()),
+                  'hora_salida':'18:00','precio':8,'resolucion_ant':'TEST RUTA PROPIA'}
+    assert c.post('/api/v1/frecuencias', json=frecuencia).status_code == 201
+    assert c.post('/api/v1/frecuencias', json={**frecuencia,'ruta_id':2}).status_code == 422
+    assert c.put('/api/v1/rutas/2', json=datos).status_code == 403
+    assert c.delete('/api/v1/rutas/2').status_code == 403
+    estado['usuario'] = 5
+    with sessions() as db:
+        db.get(Usuario, 4).cooperativa_id = 2
+        db.commit()
+    estado['usuario'] = 4
+    assert ruta['id'] not in {r['id'] for r in c.get('/api/v1/rutas').json()}
+    assert ruta['id'] not in {r['id'] for r in c.get('/api/v1/panel/opciones').json()['rutas']}
+
+
+
+def test_rutas_sin_propietaria_o_ajenas_no_se_visibilizan_por_frecuencias(entorno):
+    c, sessions, estado = entorno
+    with sessions() as db:
+        # La ruta 1 ya tiene una frecuencia de la cooperativa 1, pero no propietaria.
+        db.add_all([Ruta(id=2, origen='Ambato', destino='Quito', duracion_estimada_horas=2, cooperativa_id=1),
+                    Ruta(id=3, origen='Loja', destino='Cuenca', duracion_estimada_horas=4, cooperativa_id=2)])
+        db.flush()
+        # Incluso un enlace histórico inconsistente a una ruta ajena no da acceso.
+        db.add(Frecuencia(id=2, ruta_id=3, bus_id=1, hora_salida=time(20), precio=10, resolucion_ant='HISTORICA'))
+        db.commit()
+    estado['usuario'] = 4
+    assert {r['id'] for r in c.get('/api/v1/rutas').json()} == {2}
+    assert {r['id'] for r in c.get('/api/v1/panel/opciones').json()['rutas']} == {2}
+    datos={'origen':'Quito','destino':'Cuenca','duracion_estimada_horas':8}
+    assert c.put('/api/v1/rutas/1',json=datos).status_code==403
+    assert c.delete('/api/v1/rutas/1').status_code==403
+    assert c.post('/api/v1/frecuencias',json={'ruta_id':1,'bus_id':1,'hora_salida':'21:00',
+                  'precio':10,'resolucion_ant':'RUTA SIN PROPIETARIA'}).status_code==422
+    estado['usuario'] = 5
+    assert {r['id'] for r in c.get('/api/v1/rutas').json()} == {1,2,3}

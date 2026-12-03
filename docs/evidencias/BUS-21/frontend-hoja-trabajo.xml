@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="47" failures="0" errors="0" time="2.276023898">
+    <testsuite name="tests/hoja-trabajo.test.js" timestamp="2026-12-02T21:22:29.014Z" hostname="6bdf4c0842e6" tests="8" failures="0" errors="0" skipped="0" time="0.241715795">
+        <testcase classname="tests/hoja-trabajo.test.js" name="Hoja de trabajo por ruta y fecha &gt; sitúa la ida y el regreso del mismo bus en sus fechas y muestra el horario bajo la ruta" time="0.072691468">
+        </testcase>
+        <testcase classname="tests/hoja-trabajo.test.js" name="Hoja de trabajo por ruta y fecha &gt; conserva las paradas, evita duplicados automáticos y retira únicamente registros persistidos" time="0.02290469">
+        </testcase>
+        <testcase classname="tests/hoja-trabajo.test.js" name="Hoja de trabajo por ruta y fecha &gt; filtra por ruta o placa sin perder el orden de las fechas" time="0.020936481">
+        </testcase>
+        <testcase classname="tests/hoja-trabajo.test.js" name="Hoja de trabajo por ruta y fecha &gt; genera las fechas al cruzar de año sin desplazar el día" time="0.009498768">
+        </testcase>
+        <testcase classname="tests/hoja-trabajo.test.js" name="ordena ida y vuelta según el circuito y sustituye el recorrido completo desde un bus en parada" time="0.043420357">
+        </testcase>
+        <testcase classname="tests/hoja-trabajo.test.js" name="oculta las frecuencias inactivas sin perder su historial y mantiene la pareja primero" time="0.016725695">
+        </testcase>
+        <testcase classname="tests/hoja-trabajo.test.js" name="pulsar el regreso abre el cambio de la ida del día anterior y ofrece solo paradas de ambos días" time="0.025266083">
+        </testcase>
+        <testcase classname="tests/hoja-trabajo.test.js" name="pulsar una parada permite elegir la salida y preselecciona ese bus como sustituto" time="0.027734958">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/integridad-paneles.test.js" timestamp="2026-12-02T21:22:29.017Z" hostname="6bdf4c0842e6" tests="16" failures="0" errors="0" skipped="0" time="0.679969148">
+        <testcase classname="tests/integridad-paneles.test.js" name="usa superficies oscuras grafito y acentos azules, con estados semánticos separados" time="0.005377722">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; resuelve todos los paneles y rechaza accesos ajenos para admin" time="0.112894866">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; resuelve todos los paneles y rechaza accesos ajenos para cooperativa" time="0.042131832">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; resuelve todos los paneles y rechaza accesos ajenos para oficinista" time="0.01431524">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; resuelve todos los paneles y rechaza accesos ajenos para chofer" time="0.007104695">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; resuelve todos los paneles y rechaza accesos ajenos para ayudante" time="0.002265381">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; resuelve todos los paneles y rechaza accesos ajenos para cliente" time="0.026243048">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; normaliza catálogos para mantener URL y menú alineados" time="0.003994298">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; envía al login sin sesión y conserva el destino solicitado" time="0.020745461">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="muestra la venta de chofer y la enlaza desde abordaje" time="0.126708859">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="muestra la venta de ayudante y la enlaza desde abordaje" time="0.043321059">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="no oculta fallos de opciones del catálogo al terminar de cargar la tabla" time="0.121196102">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="mantiene el resumen de la última fecha aunque una consulta anterior termine después" time="0.058671966">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="recupera una sesión vencida y no invalida una sesión nueva por una respuesta antigua" time="0.013816096">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="separa la navegación personal del panel operativo y permite regresar al dashboard" time="0.067153964">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="diseña y renderiza la distribución visual de asientos en EditorDistribucion" time="0.011708004">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/paneles.test.js" timestamp="2026-12-02T21:22:29.023Z" hostname="6bdf4c0842e6" tests="16" failures="0" errors="0" skipped="0" time="0.761891488">
+        <testcase classname="tests/paneles.test.js" name="Tema y destinos por provincia &gt; aplica, persiste y recupera la preferencia sin depender del servidor" time="0.059544014">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Tema y destinos por provincia &gt; filtra ciudades por provincia y limpia destinos sin conexión al cambiar origen" time="0.021211531">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="sugiere ciudades sin exigir tildes y acepta la selección por teclado" time="0.019742726">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="busca cupo para el grupo y conserva las categorías al abrir la reserva" time="0.153894969">
+            <system-err>
+[Vue Router warn]: No match found for location with path &quot;/&quot;
+
+[Vue Router warn]: No match found for location with path &quot;/&quot;
+
+[Vue Router warn]: No match found for location with path &quot;/&quot;
+
+            </system-err>
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Reserva en línea &gt; exige elegir asientos antes de pedir pasajeros y completa datos por cédula" time="0.096382705">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Navegación por rol &gt; ofrece los accesos correspondientes a admin" time="0.049275361">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Navegación por rol &gt; ofrece los accesos correspondientes a cooperativa" time="0.033625779">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Navegación por rol &gt; ofrece los accesos correspondientes a oficinista" time="0.019844018">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Navegación por rol &gt; ofrece los accesos correspondientes a chofer" time="0.017172419">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Navegación por rol &gt; ofrece los accesos correspondientes a ayudante" time="0.015202487">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Venta presencial &gt; calcula en servidor y reintenta exactamente la misma venta si se pierde la respuesta" time="0.087904935">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Revisión de pagos y acceso &gt; muestra y aprueba los cinco boletos desde una sola revisión" time="0.025292723">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Revisión de pagos y acceso &gt; reinicia el respaldo de descuento y el motivo entre pagos distintos" time="0.020823508">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Revisión de pagos y acceso &gt; verifica primero el código y registra el abordaje solo al confirmarlo" time="0.06912622">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Gestión de catálogos &gt; permite elegir cooperativa y ruta por nombre sin introducir IDs" time="0.068971669">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="mantiene contraste de texto AA en los colores base de ambos temas" time="0.001197443">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/promociones-prioridad.test.js" timestamp="2026-12-02T21:22:29.026Z" hostname="6bdf4c0842e6" tests="4" failures="0" errors="0" skipped="0" time="0.436432762">
+        <testcase classname="tests/promociones-prioridad.test.js" name="admin abre los tres apartados de flota sin perder el acceso a vehículos" time="0.335798153">
+        </testcase>
+        <testcase classname="tests/promociones-prioridad.test.js" name="mantiene patrocinadas primero para cada orden y respeta los filtros" time="0.003428589">
+        </testcase>
+        <testcase classname="tests/promociones-prioridad.test.js" name="agrupa cooperativas y muestra sus rutas al abrir una" time="0.054342646">
+        </testcase>
+        <testcase classname="tests/promociones-prioridad.test.js" name="crea una promoción con varias rutas y limpia la selección al cambiar de cooperativa" time="0.040954828">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/venta-ruta.test.js" timestamp="2026-12-02T21:22:29.026Z" hostname="6bdf4c0842e6" tests="3" failures="0" errors="0" skipped="0" time="0.156014705">
+        <testcase classname="tests/venta-ruta.test.js" name="cobra el tramo, congela un reintento incierto y descarga el PDF emitido" time="0.117487233">
+        </testcase>
+        <testcase classname="tests/venta-ruta.test.js" name="bloquea una salida finalizada en pantalla y al enviar el formulario" time="0.018694625">
+        </testcase>
+        <testcase classname="tests/venta-ruta.test.js" name="informa un error de carga y permite volver a consultar" time="0.017232893">
+        </testcase>
+    </testsuite>
+</testsuites>

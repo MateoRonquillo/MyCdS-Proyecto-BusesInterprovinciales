@@ -92,9 +92,10 @@ def ubicaciones(db: Session = Depends(get_db)):
 @router.get('/destinos')
 def destinos(db: Session = Depends(get_db)):
     indice = {}
+    imagenes = set(db.scalars(select(ImagenCiudad.ciudad_id)))
     for provincia in ubicaciones(db)['provincias']:
         for ciudad in provincia['ciudades']:
-            item = {'ciudad_id':ciudad['id'], 'ciudad':ciudad['nombre'], 'provincia_id':provincia['id'], 'provincia':provincia['nombre']}
+            item = {'ciudad_id':ciudad['id'], 'ciudad':ciudad['nombre'], 'provincia_id':provincia['id'], 'provincia':provincia['nombre'], 'imagen_id':id_imagen_localidad(provincia, ciudad), 'tiene_imagen':id_imagen_localidad(provincia, ciudad) in imagenes}
             for alias in [ciudad['valor'], *ciudad['alias']]:
                 indice[normalizar(alias)] = item
     rutas = db.scalars(select(Ruta).join(Frecuencia, Frecuencia.ruta_id == Ruta.id)

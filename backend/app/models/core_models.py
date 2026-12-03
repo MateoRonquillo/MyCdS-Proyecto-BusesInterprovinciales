@@ -263,6 +263,9 @@ class Configuracion(Base):
     soporte = Column(String(150), nullable=False, default="")
     redes_sociales = Column(String(500), nullable=False, default="")
     aviso_operativo = Column(String(280), nullable=False, default="", server_default="")
+    descripcion_servicio = Column(String(200), nullable=False, default="Una mejor forma de planificar tus viajes por Ecuador.", server_default="Una mejor forma de planificar tus viajes por Ecuador.")
+    titulo_inicio = Column(String(100), nullable=False, default="Viaja en bus por Ecuador", server_default="Viaja en bus por Ecuador")
+    subtitulo_inicio = Column(String(250), nullable=False, default="Compara horarios y cooperativas, elige tu asiento y lleva tu boleto digital.", server_default="Compara horarios y cooperativas, elige tu asiento y lleva tu boleto digital.")
     precio_promocion_diaria = Column(Float, nullable=False, default=0, server_default="0")
     instrucciones_promocion = Column(String(500), nullable=False, default="", server_default="")
 

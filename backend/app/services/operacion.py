@@ -11,12 +11,10 @@ from app.models.core_models import Bus, Cooperativa, Frecuencia, GrupoBus, Jorna
 
 
 def rutas_de_cooperativa(cooperativa_id):
+    """La operación histórica de una ruta no concede su propiedad."""
     if cooperativa_id is None:
         return False
-    legado = (select(Frecuencia.id).join(Bus, Bus.id == Frecuencia.bus_id)
-              .where(Frecuencia.ruta_id == Ruta.id, Bus.cooperativa_id == cooperativa_id)
-              .correlate(Ruta).exists())
-    return or_(Ruta.cooperativa_id == cooperativa_id, and_(Ruta.cooperativa_id.is_(None), legado))
+    return Ruta.cooperativa_id == cooperativa_id
 
 
 def hoy():
@@ -94,6 +92,8 @@ def plan_del_grupo(db, grupo_id, fecha):
         Bus.grupo_id == grupo_id, Bus.activo.is_(True),
     ).order_by(Bus.numero_disco, Bus.id)))
     pares = frecuencias_en_orden(db, grupo_id)
+    if any(vuelta is None for _, vuelta in pares):
+        return []
     frecuencias = [f for par in pares for f in par if f and f.fecha_inicio and f.fecha_inicio <= fecha]
     if not frecuencias or len(buses) < len(frecuencias):
         return []
@@ -103,6 +103,21 @@ def plan_del_grupo(db, grupo_id, fecha):
     ocupados = {j.bus_id for j in jornadas}
     registradas = {j.frecuencia_id for j in jornadas}
     base = min(f.fecha_inicio for f in frecuencias)
+    # Una columna completa registrada es el ancla de la diagonal siguiente.
+    # Así una sustitución conserva su nueva posición en los días posteriores.
+    previos = list(db.scalars(select(Jornada.fecha).where(
+        Jornada.bus_id.in_(buses), Jornada.fecha < fecha, Jornada.fecha >= base,
+    ).distinct().order_by(Jornada.fecha.desc()).limit(30)))
+    for dia in previos:
+        columna = list(db.scalars(select(Jornada).where(Jornada.fecha == dia,
+                              Jornada.bus_id.in_(buses)).order_by(Jornada.id)))
+        salidas = {j.frecuencia_id: j.bus_id for j in columna if j.frecuencia_id in ids}
+        paradas_dia = [j.bus_id for j in columna if j.frecuencia_id is None]
+        orden = [salidas.get(f) for f in ids] + paradas_dia
+        if (len(columna) == len(buses) and len(orden) == len(buses)
+                and None not in orden and set(orden) == set(buses)):
+            buses, base = orden, dia
+            break
     desplazamiento = (base - fecha).days % len(buses)
     rotados = buses[desplazamiento:] + buses[:desplazamiento]
     filas = ids + [None] * (len(buses) - len(ids))
@@ -184,6 +199,15 @@ def bus_disponible(db, frecuencia, fecha, bloquear=False):
         db.add(Jornada(fecha=fecha, bus_id=bus.id, frecuencia_id=frecuencia.id))
         db.flush()
     return bus
+
+
+def asignacion_tripulante(db, bus, frecuencia_id, fecha, rol, bloquear=False):
+    """La hoja del día prevalece; el bus fijo solo respalda salidas sin jornada."""
+    consulta = select(Jornada).where(Jornada.bus_id == bus.id,
+        Jornada.frecuencia_id == frecuencia_id, Jornada.fecha == fecha)
+    jornada = db.scalar(consulta.with_for_update() if bloquear else consulta)
+    campo = 'chofer_id' if rol == 'chofer' else 'ayudante_id'
+    return getattr(jornada if jornada else bus, campo), jornada is not None
 
 
 def sincronizar_ocupacion(db, reserva):

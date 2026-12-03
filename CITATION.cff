@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "Si utilizas este software o su documentación en tu trabajo académico, por favor cítalo utilizando los siguientes metadatos."
+title: "Sistema de Gestión y Venta de Pasajes Interprovinciales - Manejo y Configuración de Software (UTA)"
+version: 1.3.0
+# Completar date-released al publicar la versión aprobada; esta candidata sigue en preparación.
+url: "https://github.com/MateoRonquillo/MyCdS-Proyecto-BusesInterprovinciales"
+license: MIT
+authors:
+  - family-names: "Chiluisa Vasquez"
+    given-names: "Estiven Sebastian"
+    affiliation: "Universidad Técnica de Ambato (FISEI)"
+  - family-names: "Ronquillo Torres"
+    given-names: "Juan Mateo"
+    affiliation: "Universidad Técnica de Ambato (FISEI)"
+  - family-names: "Cundulli Vargas"
+    given-names: "Dilger David"
+    affiliation: "Universidad Técnica de Ambato (FISEI)"
+  - family-names: "Ramos Peña"
+    given-names: "Alicia Lisbeth"
+    affiliation: "Universidad Técnica de Ambato (FISEI)"
+  - family-names: "Rodriguez Jimenez"
+    given-names: "David Israel"
+    affiliation: "Universidad Técnica de Ambato (FISEI)"
+  - family-names: "Ortiz Torres"
+    given-names: "Marlon Jeampierre"
+    affiliation: "Universidad Técnica de Ambato (FISEI)"

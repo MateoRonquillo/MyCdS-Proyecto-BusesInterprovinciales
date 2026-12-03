@@ -1,0 +1,29 @@
+{
+  "ventas_demo": [
+    {
+      "reserva_id": 11,
+      "asiento": 1,
+      "usuario_id": 5,
+      "precio": 5.0,
+      "reserva_estado": "CONFIRMADA",
+      "pago_estado": "APROBADO",
+      "metodo": "EFECTIVO",
+      "abordaje_id": 2,
+      "registrado_por": 5
+    },
+    {
+      "reserva_id": 12,
+      "asiento": 2,
+      "usuario_id": 6,
+      "precio": 5.0,
+      "reserva_estado": "CONFIRMADA",
+      "pago_estado": "APROBADO",
+      "metodo": "EFECTIVO",
+      "abordaje_id": 3,
+      "registrado_por": 6
+    }
+  ],
+  "reservas_totales": 12,
+  "reservas_anteriores_conservadas": 10,
+  "jornadas_totales": 44
+}

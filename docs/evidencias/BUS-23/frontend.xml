@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="35" failures="0" errors="0" time="1.471854752">
+    <testsuite name="tests/google-wallet.test.js" timestamp="2026-12-02T22:17:38.725Z" hostname="9a8be32bfc91" tests="4" failures="0" errors="0" skipped="0" time="0.148625223">
+        <testcase classname="tests/google-wallet.test.js" name="prepara el pase por POST y ofrece un enlace seguro sin declarar que se guardó" time="0.061289922">
+        </testcase>
+        <testcase classname="tests/google-wallet.test.js" name="bloquea doble clic mientras prepara y permite reintentar errores" time="0.012232802">
+        </testcase>
+        <testcase classname="tests/google-wallet.test.js" name="rechaza enlaces que no pertenecen a Google Wallet" time="0.00536132">
+        </testcase>
+        <testcase classname="tests/google-wallet.test.js" name="muestra Wallet solo para compras confirmadas del cliente" time="0.067563956">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/integridad-paneles.test.js" timestamp="2026-12-02T22:17:38.727Z" hostname="9a8be32bfc91" tests="15" failures="0" errors="0" skipped="0" time="0.575917943">
+        <testcase classname="tests/integridad-paneles.test.js" name="usa superficies oscuras grafito y acentos azules, con estados semánticos separados" time="0.00662669">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; resuelve todos los paneles y rechaza accesos ajenos para admin" time="0.101450842">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; resuelve todos los paneles y rechaza accesos ajenos para cooperativa" time="0.047899422">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; resuelve todos los paneles y rechaza accesos ajenos para oficinista" time="0.014144034">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; resuelve todos los paneles y rechaza accesos ajenos para chofer" time="0.023214722">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; resuelve todos los paneles y rechaza accesos ajenos para ayudante" time="0.001900971">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; resuelve todos los paneles y rechaza accesos ajenos para cliente" time="0.029667324">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; normaliza catálogos para mantener URL y menú alineados" time="0.002657731">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="Integridad de rutas por rol &gt; envía al login sin sesión y conserva el destino solicitado" time="0.01822303">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="muestra la venta del chofer en su propia página y la enlaza desde abordaje" time="0.121641871">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="no oculta fallos de opciones del catálogo al terminar de cargar la tabla" time="0.065046579">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="mantiene el resumen de la última fecha aunque una consulta anterior termine después" time="0.054752209">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="recupera una sesión vencida y no invalida una sesión nueva por una respuesta antigua" time="0.01724365">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="separa la navegación personal del panel operativo y permite regresar al dashboard" time="0.056651709">
+        </testcase>
+        <testcase classname="tests/integridad-paneles.test.js" name="diseña y renderiza la distribución visual de asientos en EditorDistribucion" time="0.011136191">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/paneles.test.js" timestamp="2026-12-02T22:17:38.732Z" hostname="9a8be32bfc91" tests="16" failures="0" errors="0" skipped="0" time="0.747311586">
+        <testcase classname="tests/paneles.test.js" name="Tema y destinos por provincia &gt; aplica, persiste y recupera la preferencia sin depender del servidor" time="0.06549142">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Tema y destinos por provincia &gt; filtra ciudades por provincia y limpia destinos sin conexión al cambiar origen" time="0.026116736">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="sugiere ciudades sin exigir tildes y acepta la selección por teclado" time="0.02117055">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="busca cupo para el grupo y conserva las categorías al abrir la reserva" time="0.166221691">
+            <system-err>
+[Vue Router warn]: No match found for location with path &quot;/&quot;
+
+[Vue Router warn]: No match found for location with path &quot;/&quot;
+
+[Vue Router warn]: No match found for location with path &quot;/&quot;
+
+            </system-err>
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Reserva en línea &gt; exige elegir asientos antes de pedir pasajeros y completa datos por cédula" time="0.067453277">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Navegación por rol &gt; ofrece los accesos correspondientes a admin" time="0.018204365">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Navegación por rol &gt; ofrece los accesos correspondientes a cooperativa" time="0.013114238">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Navegación por rol &gt; ofrece los accesos correspondientes a oficinista" time="0.017435653">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Navegación por rol &gt; ofrece los accesos correspondientes a chofer" time="0.015051237">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Navegación por rol &gt; ofrece los accesos correspondientes a ayudante" time="0.010333033">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Venta presencial &gt; calcula en servidor y reintenta exactamente la misma venta si se pierde la respuesta" time="0.084901643">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Revisión de pagos y acceso &gt; muestra y aprueba los cinco boletos desde una sola revisión" time="0.027549493">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Revisión de pagos y acceso &gt; reinicia el respaldo de descuento y el motivo entre pagos distintos" time="0.023857006">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Revisión de pagos y acceso &gt; verifica primero el código y registra el abordaje solo al confirmarlo" time="0.087357293">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="Gestión de catálogos &gt; permite elegir cooperativa y ruta por nombre sin introducir IDs" time="0.098950147">
+        </testcase>
+        <testcase classname="tests/paneles.test.js" name="mantiene contraste de texto AA en los colores base de ambos temas" time="0.001167055">
+        </testcase>
+    </testsuite>
+</testsuites>

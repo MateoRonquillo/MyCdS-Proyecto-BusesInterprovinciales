@@ -1,4 +1,6 @@
 export const adminRoutes = [
+  { path: '/admin/oficinistas', name: 'admin-oficinistas', component: () => import('../views/admin/OperacionView.vue'), props: { catalogo: 'oficinistas' }, meta: { requiresAuth: true, role: 'ADMINISTRADOR' } },
+  { path: '/admin/identidad', name: 'admin-identidad', component: () => import('../views/admin/IdentidadView.vue'), meta: { requiresAuth: true, role: 'ADMINISTRADOR' } },
   {
     path: '/admin',
     name: 'admin-dashboard',

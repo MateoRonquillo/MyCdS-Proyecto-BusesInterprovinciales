@@ -10,8 +10,9 @@ from sqlalchemy.exc import IntegrityError
 from app.api.dependencies import get_current_user, require_roles
 from app.core.roles import Role, normalize_role
 from app.db.database import get_db, SessionLocal
-from app.services.operacion import ahora_utc, hoy, puntos_ruta, notificar
+from app.services.operacion import ahora_utc, hoy, puntos_ruta, notificar, asignacion_tripulante
 from app.services.correo import correo_configurado, enviar_correo
+from app.services.google_wallet import crear_enlace_wallet
 from app.services.boleto_pdf import codigo_qr_boleto, generar_boleto_pdf
 from app.models.core_models import Abordaje, Bus, Frecuencia, Ruta, Boleto, Pago, Reserva, Usuario
 
@@ -105,8 +106,8 @@ def _verificar_personal(db, reservation, user):
         bus = db.get(Bus, reservation.bus_asignado_id or frecuencia.bus_id)
         if not user.cooperativa_id or bus.cooperativa_id != user.cooperativa_id:
             raise HTTPException(403, "El boleto pertenece a otra cooperativa")
-        asignado = bus.chofer_id if rol == "chofer" else bus.ayudante_id
-        if asignado is not None and asignado != user.id:
+        asignado, jornada = asignacion_tripulante(db, bus, frecuencia.id, reservation.fecha_viaje, rol)
+        if (jornada and asignado != user.id) or (not jornada and asignado is not None and asignado != user.id):
             raise HTTPException(403, "Este boleto corresponde a una unidad asignada a otra cuenta.")
 
 
@@ -190,3 +191,14 @@ def enviar_boletos_emitidos(reserva_ids):
             entregar_boletos(db, reserva_ids)
         except HTTPException:
             pass
+
+
+@router.post("/{reserva_id}/wallet/google", summary="Preparar boleto para Google Wallet")
+def google_wallet(reserva_id: int, response: Response, db: Session = Depends(get_db),
+                  user: Usuario = Depends(require_roles(Role.CLIENTE))):
+    reserva, boleto = obtener_boleto_autorizado(reserva_id, db, user)
+    if db.scalar(select(Abordaje.id).where(Abordaje.boleto_id == boleto.id)):
+        raise HTTPException(409, "El boleto ya fue utilizado")
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return crear_enlace_wallet(db, reserva, boleto)
