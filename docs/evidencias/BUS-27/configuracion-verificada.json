@@ -1,0 +1,12 @@
+{
+  "variables_actualizadas": [
+    "GMAIL_SMTP_APP_PASSWORD",
+    "GMAIL_SMTP_USER"
+  ],
+  "gmail_usuario_configurado": true,
+  "gmail_clave_configurada": true,
+  "conexion_base_conservada": true,
+  "volumen_original_conservado": true,
+  "wallet_configurado": true,
+  "wallet_credenciales_solo_lectura": true
+}

@@ -1,0 +1,20 @@
+{
+  "primera_carga": {
+    "cooperativas": 2,
+    "buses": 20,
+    "frecuencias": 8,
+    "jornadas": 280,
+    "reservas": 15,
+    "boletos": 9
+  },
+  "segunda_carga": {
+    "cooperativas": 0,
+    "buses": 0,
+    "frecuencias": 0,
+    "jornadas": 0,
+    "reservas": 0,
+    "boletos": 0
+  },
+  "dias": 14,
+  "correos_encolados": 0
+}
