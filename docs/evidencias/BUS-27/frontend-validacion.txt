@@ -1,0 +1,15 @@
+#12 6.827  ✓ tests/google-wallet.test.js (4 tests) 179ms
+#12 7.003  ✓ tests/venta-ruta.test.js (3 tests) 175ms
+#12 7.113  ✓ tests/hoja-trabajo.test.js (9 tests) 453ms
+#12 7.114  ✓ tests/lector-movil.test.js (5 tests) 262ms
+#12 7.342  ✓ tests/identidad-operacion.test.js (3 tests) 339ms
+#12 7.353  ✓ tests/venta-ciudades.test.js (1 test) 182ms
+#12 7.401  ✓ tests/flota.test.js (5 tests) 252ms
+#12 7.502  ✓ tests/rutas-paradas.test.js (2 tests) 308ms
+#12 7.510  ✓ tests/promociones-prioridad.test.js (5 tests) 350ms
+#12 8.333  ✓ tests/integridad-paneles.test.js (18 tests) 1089ms
+#12 8.440  ✓ tests/paneles.test.js (16 tests) 1091ms
+#12 8.445  Test Files  11 passed (11)
+#12 8.445       Tests  71 passed (71)
+#12 10.22 ✓ 361 modules transformed.
+#12 10.60 ✓ built in 1.13s

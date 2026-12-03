@@ -118,3 +118,23 @@ it('pulsar una parada permite elegir la salida y preselecciona ese bus como sust
  expect(w.get('dialog').text()).toContain('03-12-2026')
  w.unmount()
 })
+
+it('ofrece solo buses en parada y excluye unidades de otras salidas',async()=>{
+ const buses=opciones.buses.map(b=>({...b,grupo_id:9,activo:true}))
+ buses.push({id:3,nombre:'B03 · AAA-0003',grupo_id:9,activo:true})
+ const planes=[ida,vuelta,{bus_id:2,frecuencia_id:null,fecha:'2026-12-02'},
+  {bus_id:2,frecuencia_id:1,fecha:'2026-12-03'},
+  {bus_id:3,frecuencia_id:3,fecha:'2026-12-02'},{bus_id:3,frecuencia_id:4,fecha:'2026-12-03'}]
+ request.mockResolvedValue(planes)
+ const w=montar({opciones:{...opciones,buses,
+  frecuencias:[...opciones.frecuencias.map(f=>({...f,grupo_id:9})),{id:3,ruta_id:1,grupo_id:9,hora_salida:'12:00'},{id:4,ruta_id:2,grupo_id:9,hora_salida:'14:00'}],
+  circuitos:[{grupo_id:9,pares:[{ida_id:1,vuelta_id:2},{ida_id:3,vuelta_id:4}]}]},jornadas:planes})
+ await w.get('button[aria-label="Cambiar bus de Ambato → Quito, 02-12-2026"]').trigger('click');await flushPromises()
+ expect(w.findAll('dialog select option').map(o=>o.text())).toEqual(['Seleccionar…','B02 · AAA-0002'])
+ expect(w.get('dialog').text()).toContain('Las reservas compatibles se trasladan')
+ await w.get('dialog select').setValue('2');await w.get('dialog form').trigger('submit');await flushPromises()
+ expect(request).toHaveBeenLastCalledWith('/jornadas/reemplazo',{method:'POST',body:JSON.stringify({fecha:'2026-12-02',frecuencia_id:1,esperado_bus_id:1,bus_id:2})})
+ await w.findAll('tbody tr').at(-1).findAll('.bus-seleccionable')[0].trigger('click');await flushPromises()
+ expect(w.find('.opciones-salida button').exists()).toBe(true)
+ w.unmount()
+})

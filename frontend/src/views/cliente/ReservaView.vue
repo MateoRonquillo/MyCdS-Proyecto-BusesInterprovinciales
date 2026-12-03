@@ -304,16 +304,20 @@ function terminar() {
 </template>
 
 <style scoped>
-.reserva { max-width: 980px; padding-bottom: 48px; }
-.reserva .page-heading h1 { margin: 6px 0 8px; }
-.journey-label { display: flex; align-items: center; gap: 8px; margin: 0; }
-.pasos { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0 0 16px; }
-.pasos li { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 700; }
-.pasos li span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-soft); color: var(--text); }
-.pasos li.activo { border-color: var(--brand); color: var(--brand); }
-.pasos li.activo span { background: var(--brand); color: var(--surface); }
-.pasos li.hecho { background: var(--brand-soft); color: var(--brand); }
-.tarjeta { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: clamp(14px, 4vw, 28px); display: grid; gap: 18px; box-shadow: var(--shadow); }
+.reserva { max-width: 980px; padding-top: 12px; padding-bottom: 56px; }
+.reserva .page-heading { margin-bottom: 18px; }
+.reserva .page-heading h1 { margin: 6px 0 8px; font-size: clamp(28px, 4vw, 40px); letter-spacing: -.045em; }
+.reserva .breadcrumb { color: #5d7386; font-weight: 650; text-decoration: none; }
+.journey-label { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: #2f7cf6; font-weight: 700; }
+.reserva .page-heading > p:last-child { color: #5d7386; }
+.pasos { display: flex; gap: 8px; list-style: none; padding: 4px; margin: 0 0 16px; background: #fff; border-radius: 16px; border: 1px solid #e3eef6; }
+.pasos li { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 4px; border: 0; border-radius: 12px; background: transparent; color: #6b7c8a; font-size: 13px; font-weight: 700; transition: background .16s ease, color .16s ease; }
+.pasos li span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #eef4f8; color: #173044; }
+.pasos li.activo { background: #e8f3ff; color: #1d4f91; }
+.pasos li.activo span { background: #2f7cf6; color: #fff; }
+.pasos li.hecho { color: #1d4f91; }
+.pasos li.hecho span { background: #d7e9ff; color: #1d4f91; }
+.tarjeta { background: #fff; border: 1px solid #e3eef6; border-radius: 18px; padding: clamp(16px, 3vw, 24px); display: grid; gap: 18px; box-shadow: 0 12px 32px #0c4a7a10; }
 .tarjeta h2, .seat-summary h3 { margin: 0; letter-spacing: -.035em; }
 .seat-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .seat-stage { display: grid; gap: 14px; }
@@ -321,7 +325,12 @@ function terminar() {
 .aviso { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--border); padding: 10px 14px; border-radius: 10px; font-size: 14px; }
 .cantidad { display: flex; align-items: center; gap: 14px; font-weight: 600; color: var(--text); }
 .cantidad span { margin-right: auto; }
-.cantidad button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--brand); background: var(--surface); color: var(--brand); font-size: 18px; }
+.cantidad button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #2f7cf6; background: #fff; color: #2f7cf6; font-size: 18px; }
+.reserva :deep(.bus) { background: #f7fbfe; border-color: #e3eef6; }
+.reserva :deep(.asiento) { border-color: #2f7cf6; color: #1d4f91; }
+.reserva :deep(.asiento.elegido) { background: #2f7cf6; border-color: #2f7cf6; color: #fff; }
+.reserva :deep(.leyenda i) { border-color: #2f7cf6; }
+.reserva :deep(.leyenda i.elegido) { background: #2f7cf6; }
 .cantidad button:disabled { opacity: .4; cursor: not-allowed; }
 .pasajero { border: 1px solid var(--color-borde); border-radius: 12px; padding: 14px 18px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: start; }
 .pasajero legend { padding: 0 8px; font-weight: 700; color: var(--brand); }
@@ -336,10 +345,10 @@ function terminar() {
 .lista-resumen { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .lista-resumen li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px 12px; padding: 10px 14px; background: var(--surface-soft); border-radius: 9px; font-size: 14px; }
 .acciones { display: flex; justify-content: space-between; gap: 12px; }
-.btn { background: var(--brand); color: var(--surface); border: 0; border-radius: 9px; padding: 12px 22px; font-weight: 800; }
-.btn:hover:not(:disabled) { background: var(--brand-hover); }
-.btn:disabled { opacity: .6; cursor: progress; }
-.btn.sec { background: var(--surface); color: var(--brand); border: 1px solid var(--brand); }
+.btn { background: #2f7cf6; color: #fff; border: 0; border-radius: 12px; padding: 12px 22px; font-weight: 750; }
+.btn:hover:not(:disabled) { background: #1d6ae4; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn.sec { background: #fff; color: #1d4f91; border: 1px solid #d7e6f2; }
 .tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tabla th { text-align: left; font-size: 12px; color: var(--muted); padding: 8px; border-bottom: 1px solid var(--color-borde); }
 .tabla td { padding: 10px 8px; border-bottom: 1px solid var(--surface-soft); }
@@ -348,7 +357,7 @@ function terminar() {
 .totales div { display: flex; justify-content: space-between; gap: 24px; }
 .totales dt { color: var(--muted); }
 .totales dd { margin: 0; font-weight: 700; }
-.totales .total { font-size: 18px; padding-top: 8px; border-top: 1px solid var(--color-borde); color: var(--brand); }
+.totales .total { font-size: 18px; padding-top: 8px; border-top: 1px solid var(--color-borde); color: #1d4f91; }
 .exito h2 { color: var(--success); }
 @media (max-width: 640px) { .pasajero, .seat-layout { grid-template-columns: 1fr; } .tabla { font-size: 12px; } }
 </style>

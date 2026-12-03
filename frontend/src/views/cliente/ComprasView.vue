@@ -176,11 +176,18 @@ async function cancelar(){if(ocupado.value)return;ocupado.value=true;errorModal.
 </section></template>
 <style scoped>.customer-purchases{padding-block:45px;max-width:1200px}.tab-count{display:inline-grid;place-items:center;min-width:17px;height:17px;border-radius:4px;padding:0 4px;margin-left:5px;background:var(--brand-soft);font-size:9px;color:var(--brand)}.notification-row{padding:20px 24px;display:flex;gap:14px;align-items:flex-start;border-bottom:1px solid var(--border)}.notification-row:last-child{border-bottom:0}.notification-row>div{flex:1}.notification-row p{font-size:12px;margin:0 0 6px}.notification-row small{color:var(--muted);font-size:10px}.notification-dot{width:7px;height:7px;flex-shrink:0;border-radius:50%;background:var(--brand);margin-top:6px}.notification-dot.leida{background:var(--border)}.receipt-preview{margin:24px 0;padding:16px;border:1px dashed var(--border);border-radius:6px;text-align:center;background:var(--surface-soft)}.receipt-preview img{max-width:100%;max-height:400px;object-fit:contain}@media(max-width:620px){.notification-row{flex-wrap:wrap}}</style>
 <style scoped>
-.compras-heading { padding: clamp(18px, 4vw, 30px); border-radius: 18px; background: var(--brand-soft); }
-.compras-heading h1 { margin: 6px 0; letter-spacing: -.045em; }
-.compras-label { display: flex; align-items: center; gap: 7px; color: var(--brand); font-weight: 650; margin: 0; }
-.customer-purchases .purchase-results { border-radius: 18px; overflow: hidden; }
-.customer-purchases .tabs { margin-bottom: 18px; }
+.compras-heading { padding: 8px 2px 18px; background: transparent; }
+.compras-heading h1 { margin: 6px 0; letter-spacing: -.045em; font-size: clamp(28px, 4vw, 36px); }
+.compras-label { display: flex; align-items: center; gap: 7px; color: #2f7cf6; font-weight: 700; margin: 0; }
+.customer-purchases { padding-top: 28px; }
+.customer-purchases .btn-primary { background: #2f7cf6; border-radius: 12px; color: #fff; }
+.customer-purchases .btn-primary:hover { background: #1d6ae4; }
+.customer-purchases .purchase-results { border-radius: 18px; overflow: hidden; border-color: #e3eef6; box-shadow: 0 12px 32px #0c4a7a10; }
+.customer-purchases .tabs { width: fit-content; max-width: 100%; margin-bottom: 18px; padding: 4px; gap: 4px; border: 1px solid #e3eef6; border-radius: 999px; background: #fff; }
+.customer-purchases .tab { border: 0; border-radius: 999px; padding: 8px 14px; }
+.customer-purchases .tab[aria-pressed=true] { background: #e8f3ff; color: #1d4f91; border-bottom-color: transparent; }
+.customer-purchases .search-control input,
+.customer-purchases .toolbar select.control { border-radius: 12px; border-color: #d7e6f2; background: #fff; min-height: 42px; }
 .customer-purchases .toolbar { gap: 10px; }
 .customer-purchases .table-actions { align-items: center; flex-wrap: wrap; white-space: normal; }
 .payment-journey { display: flex; align-items: center; gap: 12px; padding: 12px; margin-bottom: 16px; border-radius: 10px; background: var(--brand-soft); color: var(--text); }
