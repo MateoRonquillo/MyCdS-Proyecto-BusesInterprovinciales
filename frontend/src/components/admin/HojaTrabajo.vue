@@ -23,7 +23,7 @@ const grupoNombre=id=>(props.opciones.grupos||[]).find(g=>g.id===id)?.nombre||`G
 const salidasParaParada=computed(()=>planesReemplazo.value.filter(j=>j.fecha===seleccion.value.fecha&&j.frecuencia_id!=null&&
   pares.value.some(p=>p.ida_id===j.frecuencia_id&&p.vuelta_id&&p.grupo_id===bus(seleccion.value.bus_id)?.grupo_id)&&j.bus_id!==seleccion.value.bus_id))
 const paradaDisponible=computed(()=>[seleccion.value.fecha,siguienteDia(seleccion.value.fecha||props.inicio)].every(d=>
-  planesReemplazo.value.some(j=>j.fecha===d&&j.bus_id===seleccion.value.bus_id&&j.frecuencia_id==null)))
+  planesReemplazo.value.filter(j=>j.fecha===d&&j.bus_id===seleccion.value.bus_id).length===1))
 async function abrirBus(fila,jornada,fecha){
   if(fila.par?.vuelta_id&&frecuencia(fila.clave)?.activo!==false){
     await abrir('reemplazo',{ida_id:fila.par.ida_id,grupo_id:fila.grupo_id,
@@ -38,8 +38,10 @@ async function usarParada(jornada){
 const fechaIda=computed(()=>seleccion.value.fecha||props.inicio)
 const candidatos=computed(()=>{
   const grupo=seleccion.value.grupo_id
+  const retornos=new Set(pares.value.filter(p=>p.grupo_id===grupo).map(p=>p.vuelta_id))
   return (props.opciones.buses||[]).filter(b=>b.activo!==false&&b.grupo_id===grupo&&b.id!==seleccion.value.bus_id&&
-    [fechaIda.value,siguienteDia(fechaIda.value)].every(d=>planesReemplazo.value.some(j=>j.fecha===d&&j.bus_id===b.id&&j.frecuencia_id==null)))
+    [fechaIda.value,siguienteDia(fechaIda.value)].every(d=>planesReemplazo.value.filter(j=>j.fecha===d&&j.bus_id===b.id).length===1)&&
+    !planesReemplazo.value.some(j=>j.fecha===fechaIda.value&&j.bus_id===b.id&&retornos.has(j.frecuencia_id)))
 })
 async function abrir(tipo, datos={}) {
   accion.value=tipo;seleccion.value=datos;error.value='';aviso.value=''
@@ -155,7 +157,7 @@ const filas = computed(() => {
     <p v-if="error" class="alert error" role="alert">{{ error }}</p>
     <template v-if="accion==='busParada'">
       <p><strong>{{ nombreBus(seleccion.bus_id) }}</strong> está en parada el {{ fechaCorta(seleccion.fecha) }}. Elige la salida que reemplazará junto con su regreso del día siguiente.</p>
-      <p v-if="!ocupado&&!paradaDisponible" class="small muted">Para reemplazar ambos trayectos debe estar en parada también al día siguiente.</p>
+      <p v-if="!ocupado&&!paradaDisponible" class="small muted">Para intercambiar ambos trayectos debe tener una única posición planificada también al día siguiente.</p>
       <div v-else class="opciones-salida"><button v-for="salida in salidasParaParada" :key="salida.frecuencia_id" type="button" class="btn-secondary" @click="usarParada(salida)">Reemplazar {{ discoBus(salida.bus_id) }} · {{ ruta(frecuencia(salida.frecuencia_id)) }} · {{ frecuencia(salida.frecuencia_id)?.hora_salida?.slice(0,5) }}</button><p v-if="!ocupado&&!salidasParaParada.length">No hay idas del mismo grupo disponibles para este día.</p></div>
     </template>
     <template v-else-if="accion==='detalle'">
@@ -179,9 +181,9 @@ const filas = computed(() => {
     </template>
     <template v-else-if="accion==='reemplazo'">
       <p><strong>{{ ruta(frecuencia(seleccion.ida_id)) }}</strong>. Se reemplazará <strong>{{ nombreBus(seleccion.bus_id) }}</strong> en la ida del {{ fechaCorta(fechaIda) }} y en el regreso del {{ fechaCorta(siguienteDia(fechaIda)) }}.</p>
-      <label class="form-field">Bus en parada<select v-model.number="formulario.bus_id" required :disabled="ocupado"><option disabled value="">Seleccionar…</option><option v-for="unidad in candidatos" :key="unidad.id" :value="unidad.id">{{ unidad.nombre }}</option></select></label>
-      <p v-if="!ocupado&&!candidatos.length" class="small muted">No hay vehículos activos del mismo grupo en parada ambos días. Puedes añadir su disponibilidad en la fila inferior.</p>
-      <p class="small muted">Los dos vehículos intercambian sus posiciones, incluidas las jornadas futuras registradas, para conservar la diagonal. La tripulación de las jornadas que cambian debe revisarse. Si alguna salida afectada tiene reservas activas, no se aplica el cambio.</p>
+      <label class="form-field">Bus de intercambio<select v-model.number="formulario.bus_id" required :disabled="ocupado"><option disabled value="">Seleccionar…</option><option v-for="unidad in candidatos" :key="unidad.id" :value="unidad.id">{{ unidad.nombre }}</option></select></label>
+      <p v-if="!ocupado&&!candidatos.length" class="small muted">No hay unidades del mismo grupo con una posición compatible para ambos días. Revisa las salidas y las paradas.</p>
+      <p class="small muted">Los dos vehículos intercambian sus posiciones, incluidas las jornadas futuras registradas, para conservar la diagonal. La tripulación de las jornadas que cambian debe revisarse. Las reservas compatibles se trasladan al bus asignado conservando asiento, recorrido, importe y código de boleto. Se comprueban la capacidad y las plazas VIP antes de aplicar el intercambio completo.</p>
     </template>
     <div class="form-actions"><button type="button" class="btn-secondary" :disabled="ocupado" @click="accion=''">Cancelar</button><button v-if="!['busParada','detalle'].includes(accion)" class="btn-primary" :disabled="ocupado||(accion==='reemplazo'&&!candidatos.length)">{{ ocupado?'Guardando…':accion==='reemplazo'?'Confirmar reemplazo':accion==='rotacion'?'Generar rotación':'Guardar' }}</button></div>
   </form>
