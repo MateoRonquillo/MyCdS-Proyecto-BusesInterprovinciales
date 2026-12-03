@@ -26,6 +26,18 @@ const busqueda = reactive({
   fecha: String(route.query.fecha || ''),
 })
 const fechaMin = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' })
+const diasCercanos = computed(() => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(busqueda.fecha)) return []
+  const [anio, mes, dia] = busqueda.fecha.split('-').map(Number)
+  const base = new Date(anio, mes - 1, dia)
+  return Array.from({ length: 7 }, (_, i) => {
+    const fecha = new Date(base)
+    fecha.setDate(base.getDate() + i - 3)
+    const iso = fecha.toLocaleDateString('en-CA')
+    const semana = fecha.toLocaleDateString('es-EC', { weekday: 'short' }).replace('.', '')
+    return { iso, dia: fecha.getDate(), semana, pasada: iso < fechaMin, activa: iso === busqueda.fecha }
+  })
+})
 const errorForm = ref('')
 const mostrarFiltros = ref(false)
 const pasajerosPendientes = computed(() => {
@@ -56,6 +68,12 @@ function intercambiar() {
   ;[busqueda.origen, busqueda.destino] = [busqueda.destino, busqueda.origen]
 }
 
+function elegirDia(iso) {
+  if (iso < fechaMin || store.estado === 'cargando') return
+  busqueda.fecha = iso
+  consultar()
+}
+
 onMounted(async () => {
   if (!busqueda.origen || !busqueda.destino || !busqueda.fecha) return
   const cooperativaInicial = Number(route.query.cooperativa)
@@ -68,27 +86,32 @@ onMounted(async () => {
 
 <template>
   <div class="trips page-container">
-    <div class="page-heading">
-      <RouterLink class="breadcrumb" to="/">← Volver al inicio</RouterLink>
-      <h1>Horarios y pasajes</h1>
-    </div>
+    <RouterLink class="breadcrumb" to="/">← Volver al inicio</RouterLink>
+    <h1 class="trips-titulo">Elige tu salida</h1>
 
-    <section class="trips-form-card trip-search" aria-label="Buscar pasajes">
-          <form class="trips-form" novalidate @submit.prevent="consultar">
+    <section class="trip-search" aria-label="Buscar pasajes">
+          <form class="trips-form barra-busqueda" novalidate @submit.prevent="consultar">
             <SelectorDestino v-model="busqueda.origen" etiqueta="Origen" es-origen compacto />
             <button class="swap" type="button" aria-label="Intercambiar origen y destino" :disabled="!permiteIntercambio" @click="intercambiar">⇄</button>
             <SelectorDestino v-model="busqueda.destino" etiqueta="Destino" :origen="busqueda.origen" compacto />
-            <label class="field">Fecha de salida
+            <label class="field">Fecha
               <input v-model="busqueda.fecha" :min="fechaMin" type="date" required />
             </label>
-            <SelectorPasajeros v-model="tiposPasajero" />
+            <div class="barra-campo"><span>Pasajeros</span><SelectorPasajeros v-model="tiposPasajero" /></div>
             <button class="search-submit" type="submit" :disabled="store.estado === 'cargando'">
-              {{ store.estado === 'cargando' ? 'Buscando…' : 'Buscar viajes' }}
+              {{ store.estado === 'cargando' ? 'Buscando…' : 'Actualizar' }}
             </button>
           </form>
           <p v-if="errorForm" class="form-error" role="alert">{{ errorForm }}</p>
     </section>
-    <p v-if="pasajerosPendientes" class="information-note" role="status">Pulsa Buscar viajes para actualizar las salidas para este grupo.</p>
+    <div v-if="diasCercanos.length && busqueda.origen && busqueda.destino" class="dias" role="group" aria-label="Fechas cercanas">
+      <button v-for="dia in diasCercanos" :key="dia.iso" type="button" class="dia" :class="{ activo: dia.activa }"
+        :disabled="dia.pasada" :aria-pressed="dia.activa" @click="elegirDia(dia.iso)">
+        <span>{{ dia.semana }}</span>
+        <strong>{{ dia.dia }}</strong>
+      </button>
+    </div>
+    <p v-if="pasajerosPendientes" class="information-note" role="status">Pulsa Actualizar para ver las salidas de este grupo.</p>
     <div v-else class="trips-layout" :class="{ 'sin-filtros': store.estado !== 'listo' || !store.resultados.length }">
       <aside v-if="store.estado === 'listo' && store.resultados.length">
         <button class="btn-secondary toggle-filters" type="button" aria-controls="filtros-viajes"
@@ -104,25 +127,37 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.trip-search { margin-bottom: 22px; border-radius: 18px; box-shadow: var(--shadow); }
-.toggle-filters { display: none; }
-.trip-search .trips-form { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(145px, .66fr) auto auto; gap: 12px; align-items: end; }
-.trip-search .field { gap: 8px; font-size: 13px; padding: 0; }
-.trip-search input, .trip-search .search-submit { min-height: 46px; }
-.swap { width: 44px; height: 46px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-soft); color: var(--brand); font-size: 21px; }
+.trips { padding-top: 18px; }
+.breadcrumb { color: #5d7386; font-size: 13px; font-weight: 650; text-decoration: none; }
+.trips-titulo { margin: 8px 0 16px; font-size: 28px; letter-spacing: -.04em; }
+.trip-search { margin-bottom: 18px; }
 .swap:disabled { opacity: .45; cursor: default; }
-.swap:not(:disabled):hover { background: var(--brand-soft); }
+.trips-layout { grid-template-columns: minmax(200px, 250px) minmax(0, 1fr); align-items: start; }
 .sin-filtros { grid-template-columns: minmax(0, 1fr); }
 .search-submit:disabled { opacity: .65; cursor: progress; }
+.form-error { margin: 10px 4px 0; color: var(--danger); font-size: 13px; }
+.dias { display: flex; gap: 8px; margin: 0 0 22px; overflow-x: auto; padding-bottom: 4px; }
+.dia {
+  flex: 1 0 72px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 14px;
+  background: #f4fbff;
+  color: #5d7386;
+  font-weight: 650;
+}
+.dia strong { color: #173044; font-size: 16px; }
+.dia.activo { background: #fff; box-shadow: 0 6px 16px #0c4a7a14; color: #2f7cf6; }
+.dia.activo strong { color: #2f7cf6; }
+.dia:disabled { opacity: .4; cursor: default; }
+.toggle-filters { display: none; }
 @media (max-width: 850px) {
-  .toggle-filters { display: inline-flex; }
+  .toggle-filters { display: inline-flex; margin-bottom: 10px; }
   .filters-closed { display: none; }
   #filtros-viajes:not(.filters-closed) { margin-top: 10px; }
-  .trip-search .trips-form { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
-  .trip-search .field { grid-column: 1; }
-}
-@media (max-width: 540px) {
-  .trip-search .trips-form { grid-template-columns: minmax(0, 1fr) auto; }
-  .trip-search .field, .trip-search .search-submit, .trip-search .selector-pasajeros, .trip-search .trips-form > :nth-child(3) { grid-column: 1 / -1; }
 }
 </style>

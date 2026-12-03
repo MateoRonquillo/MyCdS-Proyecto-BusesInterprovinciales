@@ -9,9 +9,10 @@ export const FRANJAS = [
 ]
 
 export const ORDENES = [
-  { valor: 'hora', etiqueta: 'Hora de salida' },
-  { valor: 'precio', etiqueta: 'Menor precio' },
-  { valor: 'duracion', etiqueta: 'Menor duración' },
+  { valor: 'precio', etiqueta: 'Más barato' },
+  { valor: 'duracion', etiqueta: 'Más rápido' },
+  { valor: 'hora', etiqueta: 'Más temprano' },
+  { valor: 'tarde', etiqueta: 'Más tarde' },
 ]
 
 const filtrosIniciales = () => ({
@@ -77,6 +78,7 @@ export const useViajesStore = defineStore('viajes', {
       })
       const criterios = {
         hora: (a, b) => aMinutos(a.hora_salida) - aMinutos(b.hora_salida),
+        tarde: (a, b) => aMinutos(b.hora_salida) - aMinutos(a.hora_salida),
         precio: (a, b) => a.precio - b.precio || aMinutos(a.hora_salida) - aMinutos(b.hora_salida),
         duracion: (a, b) => a.duracion_min - b.duracion_min || aMinutos(a.hora_salida) - aMinutos(b.hora_salida),
       }

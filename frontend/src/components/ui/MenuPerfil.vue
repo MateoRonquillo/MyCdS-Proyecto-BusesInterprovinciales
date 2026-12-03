@@ -2,8 +2,6 @@
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import { routeLocationKey } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
-import ThemePicker from './ThemePicker.vue'
-
 defineProps({ destinoSalida: { type: String, default: '/login' } })
 const auth = useAuthStore()
 const route = inject(routeLocationKey, null), ajustes = ref(null), foto = ref('')
@@ -41,7 +39,6 @@ onUnmounted(() => document.removeEventListener('pointerdown', cerrarFuera))
   </summary>
   <section class="card opciones-ajustes" aria-label="Configuración de la cuenta">
     <div><strong>{{ auth.usuario?.nombre }}</strong><small>{{ auth.usuario?.correo }}</small></div>
-    <ThemePicker etiqueta="Tema principal"/>
     <RouterLink class="btn-secondary" to="/configuracion/cuenta" @click="cerrarAjustes">Configuración de mi cuenta</RouterLink>
     <RouterLink v-if="auth.rolFront==='COOPERATIVA'" class="btn-secondary" to="/configuracion/cooperativa" @click="cerrarAjustes">Configuración de mi cooperativa</RouterLink>
     <RouterLink class="btn-quiet" :to="destinoSalida" @click="cerrarSesion">Cerrar sesión</RouterLink>

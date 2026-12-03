@@ -33,6 +33,7 @@ async function enviar() {
 </script>
 
 <template>
+  <div class="auth-lienzo">
   <section class="recuperacion card card-body">
     <h1>{{ restablecer ? 'Crea una nueva contraseña' : 'Recupera tu contraseña' }}</h1>
     <p v-if="restablecer && !enlaceValido" role="alert">Este enlace no es válido.</p>
@@ -51,10 +52,11 @@ async function enviar() {
     <RouterLink v-if="restablecer" :to="{name:'recuperar-contrasena'}">Solicitar otro enlace</RouterLink>
     <RouterLink v-else :to="{name:'login'}">Volver a iniciar sesión</RouterLink>
   </section>
+  </div>
 </template>
 
 <style scoped>
-.recuperacion { width:min(460px, calc(100% - 32px)); margin:clamp(24px,6vw,70px) auto; }
+.recuperacion { width:min(440px, 100%); margin:0; border-radius:14px; box-shadow:var(--shadow-lift); animation:entrar .4s ease both; }
 .recuperacion h1 { margin:0 0 18px; }
 .recuperacion form { display:grid; gap:14px; margin-bottom:18px; }
 .recuperacion form button { justify-self:start; }
