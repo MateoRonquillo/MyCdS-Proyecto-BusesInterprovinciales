@@ -81,7 +81,7 @@ onMounted(()=>{ if (!props.catalogo) store.cargar() })
     <input :id="id" ref="campo" :value="texto" autocomplete="off" role="combobox" aria-autocomplete="list"
       :aria-controls="`${id}-ciudades`" :aria-expanded="abierto && coincidencias.length > 0"
       :aria-activedescendant="abierto && coincidencias[indice] ? `${id}-ciudad-${indice}` : undefined"
-      :placeholder="!catalogo && store.cargando ? 'Cargando…' : requiereOrigen ? 'Primero elige el origen' : 'Escribe una ciudad'"
+      :placeholder="!catalogo && store.cargando ? 'Cargando…' : requiereOrigen ? 'Elige el origen' : 'Escribe una ciudad'"
       :disabled="disabled || (!catalogo && store.cargando) || requiereOrigen || !disponibles.length"
       required @input="escribir" @focus="abierto=true" @blur="abierto=false;indice=-1"
       @keydown.down.prevent="mover(1)" @keydown.up.prevent="mover(-1)" @keydown.enter="confirmar"
@@ -104,10 +104,11 @@ onMounted(()=>{ if (!props.catalogo) store.cargar() })
 .selector-compacto { position: relative; display: grid; gap: 8px; min-width: 0; }
 .selector-compacto label { font-size: 13px; font-weight: 650; color: var(--text); }
 .selector-compacto input { width: 100%; height: 46px; padding-inline: 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft); color: var(--text); font-size: 14px; }
-.ciudades, .sin-ciudades { position: absolute; z-index: 10; inset: 100% 0 auto; margin: 4px 0 0; padding: 5px; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; box-shadow: var(--shadow); }
-.ciudades li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 9px; border-radius: 6px; cursor: pointer; font-size: 13px; }
-.ciudades li:hover, .ciudades li[aria-selected="true"] { background: var(--brand-soft); }
-.ciudades small, .sin-ciudades { color: var(--muted); }
-.sin-ciudades { padding: 10px; }
+.ciudades, .sin-ciudades { position: absolute; z-index: 40; top: calc(100% + 8px); left: 0; min-width: 240px; margin: 0; padding: 6px; list-style: none; background: #fff; border: 1px solid #e3eef6; border-radius: 14px; box-shadow: 0 16px 40px #0c4a7a24; }
+.ciudades li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; cursor: pointer; font-size: 14px; }
+.ciudades li:hover, .ciudades li[aria-selected="true"] { background: #e8f3ff; }
+.ciudades strong { color: #173044; }
+.ciudades small, .sin-ciudades { color: #6b7c8a; font-size: 12px; }
+.sin-ciudades { padding: 10px 12px; }
 </style>
 <style scoped>.destination-select{border:0;padding:0;margin:0;min-width:0}.destination-select legend{font-size:11px;font-weight:700;margin-bottom:8px;color:var(--text)}.destination-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.destination-fields label{display:grid;gap:5px;min-width:0;font-size:10px;color:var(--muted)}select{width:100%;height:44px;border:1px solid var(--border);border-radius:6px;padding:0 9px;background:var(--surface-soft);color:var(--text);font-size:11px;text-overflow:ellipsis}.destination-select small{font-size:10px;color:var(--muted)}</style>

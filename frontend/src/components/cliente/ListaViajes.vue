@@ -53,17 +53,16 @@ const sinCoincidencias = computed(() => store.resultados.length > 0 && store.via
     <template v-else>
       <header class="lista-cab">
         <div>
-          <span class="section-kicker">{{ store.consulta.origen.toUpperCase() }} → {{ store.consulta.destino.toUpperCase() }}</span>
+          <span class="section-kicker">Elige tu viaje</span>
           <h2>{{ titulo }}</h2>
-          <p class="fecha">{{ fechaLarga }}</p>
+          <p class="fecha">{{ store.consulta.origen }} → {{ store.consulta.destino }} · {{ fechaLarga }}</p>
         </div>
         <div class="lista-opciones">
           <span v-if="store.datosSimulados" class="demo">Datos de demostración</span>
-          <label class="lista-orden">Ordenar por
-            <select v-model="store.filtros.orden">
-              <option v-for="orden in ORDENES" :key="orden.valor" :value="orden.valor">{{ orden.etiqueta }}</option>
-            </select>
-          </label>
+          <div class="lista-orden" role="group" aria-label="Ordenar por">
+            <button v-for="orden in ORDENES" :key="orden.valor" type="button"
+              :aria-pressed="store.filtros.orden === orden.valor" @click="store.filtros.orden = orden.valor">{{ orden.etiqueta }}</button>
+          </div>
         </div>
       </header>
 
@@ -82,11 +81,13 @@ const sinCoincidencias = computed(() => store.resultados.length > 0 && store.via
 <style scoped>
 .lista { min-width: 0; }
 .lista-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
-.lista-cab h2 { font-size: 24px; letter-spacing: -.04em; margin: 6px 0 2px; }
+.lista-cab h2 { font-size: 22px; letter-spacing: -.04em; margin: 4px 0 2px; }
+.section-kicker { color: #6b7c8a; letter-spacing: .08em; font-size: 11px; font-weight: 700; text-transform: uppercase; }
 .fecha { margin: 0; font-size: 13px; color: var(--muted); }
-.lista-opciones { display: grid; justify-items: start; gap: 8px; }
-.lista-orden { display: grid; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 650; }
-.lista-orden select { min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.lista-opciones { display: grid; justify-items: end; gap: 8px; }
+.lista-orden { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.lista-orden button { border: 0; background: transparent; color: #607284; border-radius: 999px; padding: 6px 10px; font-size: 13px; font-weight: 700; }
+.lista-orden button[aria-pressed=true] { background: #e8f3ff; color: #1d4f91; }
 .demo { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--warning); background: var(--warning-bg); border: 1px solid var(--border); padding: 5px 10px; border-radius: 30px; white-space: nowrap; }
 .viajes { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .aviso { display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: center; min-height: 340px; padding: 27px; background: radial-gradient(circle at 50% 28%, var(--surface-soft), var(--surface) 60%); border: 1px solid var(--color-borde); border-radius: 12px; }

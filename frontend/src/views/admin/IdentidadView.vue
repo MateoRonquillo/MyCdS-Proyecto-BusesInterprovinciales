@@ -67,7 +67,7 @@ onMounted(cargar)
         <p v-if="borrador.aviso_operativo" class="preview-notice">{{ borrador.aviso_operativo }}</p>
         <div class="preview-hero"><span class="eyebrow-label">Tu próximo destino</span><h2>{{ borrador.titulo_inicio }}</h2><p>{{ borrador.subtitulo_inicio }}</p><span class="preview-search">Origen → Destino · Fecha</span></div>
         <div class="preview-footer"><strong>{{ borrador.nombre }}</strong><p>{{ borrador.descripcion_servicio }}</p><p v-if="borrador.soporte">Soporte: {{ borrador.soporte }}</p><p>{{ borrador.redes_sociales }}</p></div>
-        <p class="preview-help muted small">El color se adapta a los temas claro y oscuro para mantener la legibilidad.</p>
+        <p class="preview-help muted small">El color de marca se muestra sobre el fondo claro del sitio.</p>
       </aside>
     </div>
   </PanelLayout>

@@ -12,7 +12,8 @@ export const useTemaStore = defineStore('tema', {
       this.aplicar()
     },
     iniciar() {
-      try { this.preferencia = normalizarTema(localStorage.getItem('pasajes-tema')) } catch { this.preferencia = 'sistema' }
+      this.preferencia = 'claro'
+      try { localStorage.setItem('pasajes-tema', 'claro') } catch { /* La interfaz sigue en claro sin almacenamiento. */ }
       medios = window.matchMedia('(prefers-color-scheme: dark)')
       this.oscuroSistema = medios.matches
       escuchar = e => { this.oscuroSistema = e.matches; this.aplicar() }

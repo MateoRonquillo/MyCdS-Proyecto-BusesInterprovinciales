@@ -26,4 +26,10 @@ onMounted(() => {
   app.cargar()
 })
 </script>
-<template><RouterView /></template>
+<template>
+  <RouterView v-slot="{ Component }">
+    <Transition name="vista" mode="out-in">
+      <component :is="Component" />
+    </Transition>
+  </RouterView>
+</template>

@@ -4,6 +4,7 @@ import { routeLocationKey } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
 import { useAppStore } from '../../stores/app'
 import AppIcon from '../ui/AppIcon.vue'
+import Marca from '../ui/Marca.vue'
 const auth = useAuthStore(), app = useAppStore()
 const props = defineProps({ abierta: Boolean })
 const emit = defineEmits(['cerrar'])
@@ -50,7 +51,7 @@ const enlaces = computed(() => {
 <template>
 <div v-if="abierta" class="sidebar-scrim" @click="emit('cerrar')"></div>
 <aside class="sidebar" :class="{ abierta }">
-<RouterLink :to="auth.rutaInicio" class="panel-brand" @click="emit('cerrar')"><span class="brand-mark"><img v-if="app.logo_url" :src="app.logo_url" alt="" width="38" height="38" style="object-fit:contain"><AppIcon v-else name="route" :size="25"/></span><span>{{ app.nombre }}<small>Operaciones · Ecuador</small></span></RouterLink>
+<RouterLink :to="auth.rutaInicio" class="panel-brand" @click="emit('cerrar')"><span class="brand-mark"><img v-if="app.logo_url" :src="app.logo_url" alt="" width="28" height="32"><Marca v-else/></span><span>{{ app.nombre }}<small>Operaciones · Ecuador</small></span></RouterLink>
 <p class="nav-caption">ESPACIO DE TRABAJO</p>
 <nav aria-label="Navegación del panel">
   <template v-for="item in enlaces" :key="item.ruta||item.nombre">

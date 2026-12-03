@@ -1,0 +1,183 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 471B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/node:22-alpine
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/nginx:stable-alpine
+#3 DONE 0.7s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 123B done
+#4 DONE 0.0s
+
+#5 [stage-1 1/3] FROM docker.io/library/nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+#5 resolve docker.io/library/nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3 0.0s done
+#5 DONE 0.0s
+
+#6 [build 1/6] FROM docker.io/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+#6 resolve docker.io/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 1.85MB 0.0s done
+#7 DONE 0.0s
+
+#8 [build 2/6] WORKDIR /app
+#8 CACHED
+
+#9 [build 3/6] COPY package*.json ./
+#9 DONE 0.1s
+
+#10 [build 4/6] RUN npm ci
+#10 3.385
+#10 3.385 added 117 packages, and audited 118 packages in 3s
+#10 3.385
+#10 3.385 27 packages are looking for funding
+#10 3.385   run `npm fund` for details
+#10 3.390
+#10 3.390 4 vulnerabilities (3 moderate, 1 high)
+#10 3.390
+#10 3.390 To address issues that do not require attention, run:
+#10 3.390   npm audit fix
+#10 3.390
+#10 3.390 To address all issues (including breaking changes), run:
+#10 3.390   npm audit fix --force
+#10 3.390
+#10 3.390 Run `npm audit` for details.
+#10 3.392 npm notice
+#10 3.392 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+#10 3.392 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#10 3.392 npm notice To update run: npm install -g npm@12.2.3
+#10 3.392 npm notice
+#10 DONE 4.3s
+
+#11 [build 5/6] COPY . .
+#11 DONE 0.2s
+
+#12 [build 6/6] RUN npm test && npm run build
+#12 0.340
+#12 0.340 > gestion-pasajes-ecuador-frontend@1.4.0 test
+#12 0.340 > vitest run
+#12 0.340
+#12 0.861
+#12 0.861  RUN  v5.1.0 /app
+#12 0.861
+#12 4.562  ✓ tests/google-wallet.test.js (4 tests) 152ms
+#12 4.815  ✓ tests/hoja-trabajo.test.js (9 tests) 378ms
+#12 4.816  ✓ tests/venta-ruta.test.js (3 tests) 200ms
+#12 4.882  ✓ tests/lector-movil.test.js (5 tests) 237ms
+#12 5.117  ✓ tests/flota.test.js (5 tests) 283ms
+#12 5.136  ✓ tests/venta-ciudades.test.js (1 test) 227ms
+#12 5.144  ✓ tests/identidad-operacion.test.js (3 tests) 360ms
+#12 5.275  ✓ tests/rutas-paradas.test.js (2 tests) 341ms
+#12 5.293  ✓ tests/promociones-prioridad.test.js (5 tests) 377ms
+#12 5.307 stderr | tests/paneles.test.js > busca cupo para el grupo y conserva las categorías al abrir la reserva
+#12 5.307 [Vue Router warn]: No match found for location with path "/"
+#12 5.307
+#12 5.312 stderr | tests/paneles.test.js > busca cupo para el grupo y conserva las categorías al abrir la reserva
+#12 5.312 [Vue Router warn]: No match found for location with path "/"
+#12 5.312
+#12 5.343 stderr | tests/paneles.test.js > busca cupo para el grupo y conserva las categorías al abrir la reserva
+#12 5.343 [Vue Router warn]: No match found for location with path "/"
+#12 5.343
+#12 5.770  ✓ tests/integridad-paneles.test.js (18 tests) 785ms
+#12 5.893  ✓ tests/paneles.test.js (16 tests) 775ms
+#12 5.897
+#12 5.897  Test Files  11 passed (11)
+#12 5.897       Tests  71 passed (71)
+#12 5.897    Start at  17:34:53
+#12 5.898    Duration  5.03s (environment 49%, transform 31%, tests 10%, import 9%, setup 1%)
+#12 5.899
+#12 6.192
+#12 6.192 > gestion-pasajes-ecuador-frontend@1.4.0 build
+#12 6.192 > vite build
+#12 6.192
+#12 6.672 vite v8.3.4 building client environment for production...
+#12 6.683 transforming...
+#12 7.333 ✓ 361 modules transformed.
+#12 7.535 rendering chunks...
+#12 7.708 computing gzip size...
+#12 7.715 dist/index.html                                      0.99 kB │ gzip:   0.48 kB
+#12 7.715 dist/assets/agregar-DiqS7hNb.svg                    24.43 kB │ gzip:   9.53 kB
+#12 7.715 dist/assets/VentaEnRutaView-BMFYriEF.css             0.07 kB │ gzip:   0.08 kB
+#12 7.715 dist/assets/AppModal-BEDaRVqB.css                    0.17 kB │ gzip:   0.13 kB
+#12 7.715 dist/assets/RecuperacionView-3WAqG1cb.css            0.32 kB │ gzip:   0.20 kB
+#12 7.715 dist/assets/PromocionesView-CK4FNADy.css             0.48 kB │ gzip:   0.27 kB
+#12 7.715 dist/assets/RegistroView-DOkxyHU8.css                0.56 kB │ gzip:   0.31 kB
+#12 7.715 dist/assets/CuentaView-DnXkpQ3c.css                  0.78 kB │ gzip:   0.37 kB
+#12 7.715 dist/assets/SelectorImagen-DJ9xAD1z.css              0.86 kB │ gzip:   0.39 kB
+#12 7.715 dist/assets/AbordajeView-CX7VgzBp.css                1.37 kB │ gzip:   0.51 kB
+#12 7.715 dist/assets/SelectorPasajeros-qmmk3Pzh.css           1.48 kB │ gzip:   0.62 kB
+#12 7.715 dist/assets/SelectorDestino-p0OVqf3Y.css             1.71 kB │ gzip:   0.60 kB
+#12 7.715 dist/assets/PanelLayout-B1jx1hPs.css                 1.94 kB │ gzip:   0.68 kB
+#12 7.715 dist/assets/IdentidadView-ruwM4rcc.css               2.08 kB │ gzip:   0.73 kB
+#12 7.715 dist/assets/MapaAsientos-B7t0T1UN.css                2.27 kB │ gzip:   0.74 kB
+#12 7.715 dist/assets/LoginView-DD4_3jCL.css                   2.28 kB │ gzip:   0.78 kB
+#12 7.715 dist/assets/VentaPresencialView-CrVTi9N6.css         2.91 kB │ gzip:   0.90 kB
+#12 7.715 dist/assets/InicioView-AvvQEhfX.css                  4.43 kB │ gzip:   1.34 kB
+#12 7.715 dist/assets/ComprasView-DwBXk8dA.css                 4.58 kB │ gzip:   1.31 kB
+#12 7.715 dist/assets/ReservaView-Dv36jiW5.css                 5.38 kB │ gzip:   1.43 kB
+#12 7.715 dist/assets/OperacionView-DI2bwbug.css              10.17 kB │ gzip:   2.33 kB
+#12 7.715 dist/assets/ViajesView-C5JlYO4a.css                 11.24 kB │ gzip:   2.81 kB
+#12 7.715 dist/assets/index-D72dBpyx.css                      43.30 kB │ gzip:  10.01 kB
+#12 7.715 dist/assets/AdminDashboardView-DsNOdshN.js           0.20 kB │ gzip:   0.18 kB
+#12 7.715 dist/assets/OficinistaDashboardView-Dg93InOB.js      0.20 kB │ gzip:   0.18 kB
+#12 7.715 dist/assets/BusesView-D9gyQRP2.js                    0.21 kB │ gzip:   0.18 kB
+#12 7.715 dist/assets/RutasView-CAGndUEs.js                    0.21 kB │ gzip:   0.18 kB
+#12 7.715 dist/assets/CooperativasView-B3aAp4Xm.js             0.22 kB │ gzip:   0.19 kB
+#12 7.715 dist/assets/ventas-BnBiPXsx.js                       0.27 kB │ gzip:   0.23 kB
+#12 7.715 dist/assets/PanelReservasView-CbBcaUHu.js            0.40 kB │ gzip:   0.30 kB
+#12 7.715 dist/assets/validaciones-Bv2Z3pUQ.js                 0.41 kB │ gzip:   0.31 kB
+#12 7.715 dist/assets/CargaComprobantesView-BANcg0WS.js        0.44 kB │ gzip:   0.33 kB
+#12 7.715 dist/assets/StatusBadge-gM2qIyZ5.js                  0.71 kB │ gzip:   0.48 kB
+#12 7.715 dist/assets/reserva-Ag1aN7-R.js                      0.75 kB │ gzip:   0.42 kB
+#12 7.715 dist/assets/AppModal-CpGvREXc.js                     1.14 kB │ gzip:   0.68 kB
+#12 7.715 dist/assets/AppIcon-C2Xl71Ad.js                      1.73 kB │ gzip:   1.00 kB
+#12 7.715 dist/assets/SelectorPasajeros-CoHRvWPA.js            1.91 kB │ gzip:   0.97 kB
+#12 7.715 dist/assets/reservas-C3lOXdSO.js                     2.25 kB │ gzip:   1.08 kB
+#12 7.715 dist/assets/SelectorImagen-e2KzhS1l.js               2.42 kB │ gzip:   1.31 kB
+#12 7.715 dist/assets/RecuperacionView-CDdSF5vx.js             2.43 kB │ gzip:   1.23 kB
+#12 7.715 dist/assets/LoginView-B454a3z7.js                    2.56 kB │ gzip:   1.32 kB
+#12 7.715 dist/assets/RegistroView-Hg3gnrT4.js                 2.70 kB │ gzip:   1.36 kB
+#12 7.715 dist/assets/MapaAsientos-XrNoABDA.js                 4.34 kB │ gzip:   1.66 kB
+#12 7.715 dist/assets/InicioView-BQ6NAGGZ.js                   4.88 kB │ gzip:   2.26 kB
+#12 7.715 dist/assets/VentaEnRutaView-32k0X6MO.js              5.59 kB │ gzip:   2.36 kB
+#12 7.715 dist/assets/ResumenView-4VFl9sd8.js                  5.83 kB │ gzip:   2.63 kB
+#12 7.715 dist/assets/pinia-BN_3Dnc2.js                        5.95 kB │ gzip:   2.82 kB
+#12 7.715 dist/assets/IdentidadView-c7Qcfz94.js                6.15 kB │ gzip:   2.54 kB
+#12 7.715 dist/assets/SelectorDestino-D46JJBiR.js              6.32 kB │ gzip:   2.56 kB
+#12 7.715 dist/assets/PanelLayout-DMX94kva.js                  7.02 kB │ gzip:   2.75 kB
+#12 7.715 dist/assets/CuentaView-BmK9C1l6.js                   9.25 kB │ gzip:   3.43 kB
+#12 7.715 dist/assets/AbordajeView-Be0oU9jG.js                12.13 kB │ gzip:   4.79 kB
+#12 7.715 dist/assets/ReservaView-F_AX6Sw2.js                 12.22 kB │ gzip:   4.50 kB
+#12 7.715 dist/assets/PromocionesView-Dqb5Vq-_.js             14.35 kB │ gzip:   4.86 kB
+#12 7.715 dist/assets/VentaPresencialView-j2xq3jsy.js         14.50 kB │ gzip:   5.35 kB
+#12 7.715 dist/assets/ViajesView-lGA8Er9o.js                  19.04 kB │ gzip:   6.92 kB
+#12 7.715 dist/assets/ComprasView-CsVBBmMK.js                 20.29 kB │ gzip:   7.04 kB
+#12 7.715 dist/assets/index-BhvlLsJ-.js                       40.05 kB │ gzip:  15.09 kB
+#12 7.715 dist/assets/OperacionView-BJorVt1y.js               73.15 kB │ gzip:  22.43 kB
+#12 7.715 dist/assets/_plugin-vue_export-helper-D0vfOUsI.js   84.36 kB │ gzip:  32.88 kB
+#12 7.715 dist/assets/esm-CuLdh3HG.js                        435.47 kB │ gzip: 115.04 kB
+#12 7.715
+#12 7.716 ✓ built in 1.04s
+#12 DONE 7.9s
+
+#13 [stage-1 2/3] COPY nginx.conf /etc/nginx/conf.d/default.conf
+#13 CACHED
+
+#14 [stage-1 3/3] COPY --from=build /app/dist /usr/share/nginx/html
+#14 CACHED
+
+#15 exporting to image
+#15 exporting layers done
+#15 exporting manifest sha256:21ecaa586adece834c5ea444fd341bdbb80c2f7864db5a689a4a964362cefcf2 done
+#15 exporting config sha256:53afc4bf4cf48c1ebfa991b363e438bb4a23323998a7b272024be45805c3f47b done
+#15 exporting attestation manifest sha256:476347f91dc456d7a992ff156f90910ca7f259acff2fb6e59a268e5c7a1ff3d7 done
+#15 exporting manifest list sha256:c6bd17cbfcfe8a1a88683e98521c72aad07d3441fc9e9646ac555ea5b286d376 done
+#15 naming to docker.io/library/bus140-candidate-frontend:local done
+#15 unpacking to docker.io/library/bus140-candidate-frontend:local done
+#15 DONE 0.1s

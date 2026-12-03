@@ -14,7 +14,7 @@ from io import BytesIO
 from uuid import uuid4
 
 import qrcode
-from sqlalchemy import select, update
+from sqlalchemy import select, update, func
 from sqlalchemy.orm import Session
 
 from app.db.database import SessionLocal
@@ -55,7 +55,7 @@ def _mensaje(db: Session, correo: CorreoBoleto, remitente: str) -> EmailMessage 
         select(Reserva, Boleto, Frecuencia, Bus, Ruta, Cooperativa)
         .join(Boleto, Boleto.reserva_id == Reserva.id)
         .join(Frecuencia, Frecuencia.id == Reserva.frecuencia_id)
-        .join(Bus, Bus.id == Frecuencia.bus_id)
+        .join(Bus, Bus.id == func.coalesce(Reserva.bus_asignado_id, Frecuencia.bus_id))
         .join(Ruta, Ruta.id == Frecuencia.ruta_id)
         .join(Cooperativa, Cooperativa.id == Bus.cooperativa_id)
         .where(Reserva.id == correo.reserva_id, Reserva.estado == 'CONFIRMADA',

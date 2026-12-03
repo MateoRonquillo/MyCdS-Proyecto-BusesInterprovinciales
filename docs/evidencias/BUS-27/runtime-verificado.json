@@ -1,0 +1,16 @@
+{
+  "servicios": [
+    {
+      "nombre": "/mycds-proyecto-busesinterprovinciales-backend-1",
+      "imagen": "bus27-rediseno-backend:latest",
+      "salud": "healthy"
+    },
+    {
+      "nombre": "/mycds-proyecto-busesinterprovinciales-frontend-1",
+      "imagen": "bus27-rediseno-frontend:latest",
+      "salud": "healthy"
+    }
+  ],
+  "gmail_aplicado": true,
+  "wallet_solo_lectura": true
+}

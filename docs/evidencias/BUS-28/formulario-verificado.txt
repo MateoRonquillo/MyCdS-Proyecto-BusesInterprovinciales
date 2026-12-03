@@ -1,0 +1,11 @@
+Solicitud: BUS-28
+Fecha: 2026-12-03 America/Guayaquil
+Formulario: BUS - Propuesta de cambio técnico
+Estado tras recargar: Submitted
+Responsable técnico guardado: Mateo Ronquillo
+Entorno: Pruebas
+Versión: 1.3.0 → candidata 1.4.0; esquema b10000000024
+Estimación propuesta: 2 horas
+Planes de implementación, pruebas y reversión, riesgos y criterios guardados y comprobados.
+Sin bloqueos de acceso. Se buscó Mateo en el selector y se eligió el usuario existente.
+La evaluación operativa, autorización y ventana productiva permanecen pendientes.

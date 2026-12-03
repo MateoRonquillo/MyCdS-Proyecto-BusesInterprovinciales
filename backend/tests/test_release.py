@@ -1028,7 +1028,7 @@ def preparar_circuito_reemplazo(entorno):
         db.flush()
         db.get(Bus, 1).grupo_id = 9
         db.add_all([Bus(id=i, placa=f'AAA-000{i}', numero_disco=str(i), cooperativa_id=1,
-                        grupo_id=9, capacidad_asientos=10) for i in (3, 4, 5)])
+                        grupo_id=9, capacidad_asientos=10, asientos_vip='1,2') for i in (3, 4, 5)])
         db.add(Ruta(id=2, origen='Cuenca', destino='Quito', duracion_estimada_horas=8, cooperativa_id=1))
         db.flush()
         db.add_all([Frecuencia(id=10, ruta_id=1, bus_id=1, grupo_id=9, fecha_inicio=hoy(), hora_salida=time(8), precio=20, resolucion_ant='TEST IDA'),
@@ -1064,7 +1064,7 @@ def test_reemplazo_ida_vuelta_conserva_diagonal_paradas_y_futuro(entorno):
     assert c.post('/api/v1/jornadas/reemplazo', json={'frecuencia_id':10,'fecha':str(inicio),'esperado_bus_id':1,'bus_id':4}).status_code == 409
 
 
-def test_reemplazo_rechaza_reservas_y_no_deja_cambios_parciales(entorno):
+def test_reemplazo_traslada_reservas_y_conserva_permisos(entorno):
     c, sessions, estado = preparar_circuito_reemplazo(entorno)
     inicio = hoy()
     assert c.post('/api/v1/jornadas/rotacion', params={'grupo_id':9,'fecha':str(inicio),'dias':5}).status_code == 200
@@ -1074,8 +1074,9 @@ def test_reemplazo_rechaza_reservas_y_no_deja_cambios_parciales(entorno):
         db.commit()
     antes = c.get('/api/v1/jornadas', params={'fecha':str(inicio),'dias':5}).json()
     res = c.post('/api/v1/jornadas/reemplazo', json={'frecuencia_id':10,'fecha':str(inicio),'esperado_bus_id':1,'bus_id':4})
-    assert res.status_code == 409
-    assert c.get('/api/v1/jornadas', params={'fecha':str(inicio),'dias':5}).json() == antes
+    assert res.status_code == 200, res.text
+    with sessions() as db:
+        assert db.scalar(select(Reserva.bus_asignado_id)) == 4
     estado['usuario'] = 1
     assert c.post('/api/v1/jornadas/reemplazo', json={'frecuencia_id':10,'fecha':str(inicio),'esperado_bus_id':1,'bus_id':4}).status_code == 403
 
@@ -1119,11 +1120,11 @@ def test_paradas_en_intervalo_revierten_si_un_dia_esta_ocupado(entorno):
     assert c.post('/api/v1/jornadas/paradas',json={'bus_id':2,'fecha':str(hoy()),'dias':2}).status_code==403
 
 
-def test_reemplazo_rechaza_bus_ocupado_y_reserva_futura_sin_tocar_columna(entorno):
+def test_reemplazo_rechaza_regreso_anterior_y_permite_reserva_futura(entorno):
     c, sessions, _ = preparar_circuito_reemplazo(entorno)
     inicio=hoy()
     assert c.post('/api/v1/jornadas/rotacion',params={'grupo_id':9,'fecha':str(inicio),'dias':5}).status_code==200
-    datos={'frecuencia_id':10,'fecha':str(inicio),'esperado_bus_id':1,'bus_id':5}
+    datos={'frecuencia_id':10,'fecha':str(inicio),'esperado_bus_id':1,'bus_id':3}
     assert c.post('/api/v1/jornadas/reemplazo',json=datos).status_code==409
     assert c.post('/api/v1/jornadas/reemplazo',json={**datos,'bus_id':2}).status_code==422
     with sessions() as db:
@@ -1132,9 +1133,9 @@ def test_reemplazo_rechaza_bus_ocupado_y_reserva_futura_sin_tocar_columna(entorn
         db.commit()
     antes=c.get('/api/v1/jornadas',params={'fecha':str(inicio),'dias':5}).json()
     res=c.post('/api/v1/jornadas/reemplazo',json={**datos,'bus_id':4})
-    assert res.status_code==409
-    assert 'futura' in res.text
-    assert c.get('/api/v1/jornadas',params={'fecha':str(inicio),'dias':5}).json()==antes
+    assert res.status_code==200, res.text
+    with sessions() as db:
+        assert db.scalar(select(Reserva.bus_asignado_id)) == 4
 
 
 def test_registrar_bus_en_parada_dos_dias_es_idempotente(entorno):

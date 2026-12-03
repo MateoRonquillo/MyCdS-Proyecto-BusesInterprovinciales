@@ -21,7 +21,9 @@ from app.schemas.gestion import (
     ReemplazoJornadaDatos, RegresoFrecuenciaDatos, ParadasJornadaDatos,
 )
 from app.services.auth import password_hash
-from app.services.operacion import hoy, frecuencias_en_orden, jornadas_automaticas, ocupa_asiento, rutas_de_cooperativa
+from app.services.operacion import hoy, frecuencias_en_orden, jornadas_automaticas, ocupa_asiento, rutas_de_cooperativa, notificar
+
+from app.services.intercambio_buses import reservas_del_intercambio
 
 router = APIRouter(tags=["gestión"])
 GESTORES = (Role.ADMINISTRADOR, Role.USUARIO_COOPERATIVA)
@@ -879,36 +881,46 @@ def reemplazar_ida_vuelta(payload: ReemplazoJornadaDatos, db: Session = Depends(
     for frecuencia, dia in dias:
         if asignado(frecuencia, dia) != payload.esperado_bus_id:
             raise HTTPException(409, 'La ida o el regreso cambiaron. Actualiza la hoja antes de reemplazar.')
-        if db.scalar(select(Reserva.id).where(Reserva.frecuencia_id == frecuencia.id,
-                     Reserva.fecha_viaje == dia, ocupa_asiento()).limit(1).with_for_update()):
-            raise HTTPException(409, 'La ida o el regreso tienen reservas activas; se conservaron ambas asignaciones.')
+    if len(buses) != 2:
+        raise HTTPException(409, 'Una de las unidades ya no está disponible.')
     ids_buses = list(db.scalars(select(Bus.id).where(Bus.grupo_id == grupo.id, Bus.activo.is_(True))))
-    planes = {}
-    for frecuencia, dia in dias:
+    permuta = {payload.esperado_bus_id: nuevo.id, nuevo.id: payload.esperado_bus_id}
+
+    def columna(dia):
         registros = list(db.scalars(select(Jornada).where(Jornada.fecha == dia,
-                              Jornada.bus_id.in_(ids_buses)).order_by(Jornada.id).with_for_update()))
+            Jornada.bus_id.in_(ids_buses)).order_by(Jornada.id).with_for_update()))
         automaticas = jornadas_automaticas(db, grupo.id, dia)
-        if not any(j.bus_id == nuevo.id and j.frecuencia_id is None for j in registros) and (None, nuevo.id) not in automaticas:
-            raise HTTPException(409, 'El bus de reemplazo debe estar en parada tanto para la ida como para el regreso.')
-        if any(j.bus_id in (nuevo.id, payload.esperado_bus_id) and j.frecuencia_id not in (None, frecuencia.id) for j in registros):
-            raise HTTPException(409, 'Uno de los vehículos tiene otra salida en las fechas del reemplazo.')
-        planes[dia] = (registros, automaticas)
+        return registros, automaticas
+
+    planes = {dia: columna(dia) for _, dia in dias}
+    for _, dia in dias:
+        registros, automaticas = planes[dia]
+        posiciones = [(j.frecuencia_id, j.bus_id) for j in registros] + automaticas
+        for unidad in permuta:
+            if sum(bid == unidad for _, bid in posiciones) != 1:
+                raise HTTPException(409, 'Una unidad no tiene una única posición en la hoja; revisa sus salidas y paradas.')
+    retornos = {regreso.id for _, regreso in frecuencias_en_orden(db, grupo.id) if regreso}
+    registros, automaticas = planes[fecha_ida]
+    if any(fid in retornos and bid == nuevo.id for fid, bid in
+           [(j.frecuencia_id, j.bus_id) for j in registros] + automaticas):
+        raise HTTPException(409, 'El bus está cumpliendo el regreso de una ida anterior. Realiza el intercambio desde el inicio de su siguiente circuito.')
+    if not any(fid is None and bid == nuevo.id for fid, bid in
+               [(j.frecuencia_id, j.bus_id) for j in registros] + automaticas):
+        raise HTTPException(409, 'Solo un bus en parada en la fecha de ida puede reemplazar a una unidad en funcionamiento.')
     futuras = list(db.scalars(select(Jornada).where(
-        Jornada.bus_id.in_([nuevo.id, payload.esperado_bus_id]),
-        Jornada.fecha > fecha_ida + timedelta(days=1),
+        Jornada.bus_id.in_(list(permuta)), Jornada.fecha > fecha_ida + timedelta(days=1),
     ).order_by(Jornada.fecha, Jornada.id).with_for_update()))
     for j in futuras:
-        if j.frecuencia_id:
-            salida_futura = db.get(Frecuencia, j.frecuencia_id)
-            if salida_futura.grupo_id != grupo.id:
-                raise HTTPException(409, 'Un vehículo tiene otra planificación fuera del circuito; no se puede alterar su continuidad.')
-            if db.scalar(select(Reserva.id).where(Reserva.frecuencia_id == j.frecuencia_id,
-                         Reserva.fecha_viaje == j.fecha, ocupa_asiento()).limit(1).with_for_update()):
-                raise HTTPException(409, 'La rotación futura tiene reservas activas; no se modificó ninguna asignación.')
+        if j.frecuencia_id and db.get(Frecuencia, j.frecuencia_id).grupo_id != grupo.id:
+            raise HTTPException(409, 'Un vehículo tiene otra planificación fuera del circuito; no se puede alterar su continuidad.')
+    cambios = reservas_del_intercambio(db, grupo.id, fecha_ida, buses, asignado)
+    # Fijar también las columnas con reservas fuera del intervalo visible. Así su
+    # bus, el manifiesto y el cálculo automático siguen la misma permutación.
+    for reserva, _ in cambios:
+        if reserva.fecha_viaje not in planes:
+            planes[reserva.fecha_viaje] = columna(reserva.fecha_viaje)
     try:
-        resultado = []
-        for frecuencia, dia in dias:
-            registros, automaticas = planes[dia]
+        for dia, (registros, automaticas) in sorted(planes.items()):
             ocupados = {j.bus_id for j in registros}
             for fid, bid in automaticas:
                 if bid not in ocupados:
@@ -916,27 +928,27 @@ def reemplazar_ida_vuelta(payload: ReemplazoJornadaDatos, db: Session = Depends(
                     db.add(registro)
                     registros.append(registro)
                     ocupados.add(bid)
-            db.flush()
-            salida = next((j for j in registros if j.frecuencia_id == frecuencia.id), None)
-            parada = next((j for j in registros if j.bus_id == nuevo.id and j.frecuencia_id is None), None)
-            if salida is None or parada is None or salida.bus_id != payload.esperado_bus_id:
-                raise HTTPException(409, 'La columna cambió. Actualiza la hoja antes de reemplazar.')
-            # Intercambia los puestos sin perder el orden de las paradas ni la diagonal.
-            salida.bus_id, parada.bus_id = parada.bus_id, salida.bus_id
-            salida.chofer_id = salida.ayudante_id = None
-            parada.chofer_id = parada.ayudante_id = None
-            resultado.append(salida)
-        for j in futuras:
-            j.bus_id = payload.esperado_bus_id if j.bus_id == nuevo.id else nuevo.id
+        db.flush()
+        afectadas = list(db.scalars(select(Jornada).where(
+            Jornada.bus_id.in_(list(permuta)), Jornada.fecha >= fecha_ida,
+        ).order_by(Jornada.fecha, Jornada.id).with_for_update()))
+        for j in afectadas:
+            j.bus_id = permuta[j.bus_id]
             j.chofer_id = j.ayudante_id = None
+        for reserva, unidad in cambios:
+            reserva.bus_asignado_id = unidad.id
+            notificar(db, reserva.usuario_id,
+                f'Reserva #{reserva.id}: bus actualizado a {unidad.numero_disco}. Conserva tu asiento {reserva.asiento}, recorrido, importe y código de boleto.')
         guardar(db)
     except (HTTPException, IntegrityError, OperationalError) as error:
         db.rollback()
         if isinstance(error, (IntegrityError, OperationalError)):
             raise HTTPException(409, 'La planificación cambió durante el reemplazo. No se modificó el recorrido.') from None
         raise
-    return {'ida': serializar(resultado[0]), 'vuelta': serializar(resultado[1]), 'bus_en_parada': payload.esperado_bus_id}
-
+    resultado = [next(j for j in planes[dia][0] if j.frecuencia_id == frecuencia.id) for frecuencia, dia in dias]
+    return {'ida': serializar(resultado[0]), 'vuelta': serializar(resultado[1]),
+            'bus_en_parada': payload.esperado_bus_id if any(j.bus_id == payload.esperado_bus_id and j.frecuencia_id is None for j in planes[fecha_ida][0]) else None,
+            'reservas_actualizadas': len(cambios)}
 
 @router.post('/jornadas/paradas', status_code=201)
 def registrar_paradas(payload: ParadasJornadaDatos, db: Session = Depends(get_db),

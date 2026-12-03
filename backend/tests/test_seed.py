@@ -58,3 +58,20 @@ def test_seed_rechaza_cuentas_ajenas_y_claves_cortas(db):
     db.rollback()
     usuario = db.scalar(select(Usuario).where(Usuario.correo == 'admin.demo@example.test'))
     assert usuario.nombre == 'Cuenta existente' and usuario.rol == 'cliente'
+
+
+def test_ampliacion_operativa_idempotente_preserva_cuentas_y_reservas(db):
+    from app.db.seed_operacion import ampliar_demo
+    run_seed(db)
+    creado = ampliar_demo(db)
+    assert creado['creados']['cooperativas'] == 2
+    assert creado['creados']['buses'] == 20
+    assert creado['creados']['frecuencias'] == 8
+    assert creado['creados']['reservas'] == 15
+    assert creado['correos_encolados'] == 0
+    cliente = db.scalar(select(Usuario).where(Usuario.correo=='cliente.demo@example.test'))
+    original_hash = cliente.password_hash
+    reserva = db.scalar(select(Reserva).where(Reserva.pasajero_nombre.like('PRUEBA27%')))
+    reserva.estado = 'CANCELADA';db.commit()
+    assert all(cantidad==0 for cantidad in ampliar_demo(db,password='Otra-clave-sintetica-2026!')['creados'].values())
+    assert reserva.estado == 'CANCELADA' and cliente.password_hash == original_hash
