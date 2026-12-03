@@ -2,20 +2,28 @@
 
 ## Flujo de ramas obligatorio
 
-Por instrucción explícita del usuario, utilizar exclusivamente Gitflow en todas
-las tareas futuras de este repositorio:
+El proyecto documenta dos fases en su flujo de control de versiones:
 
-- `main`: versiones publicadas y estables.
-- `develop`: integración del desarrollo.
-- `feature/*`: funcionalidades, documentación, pruebas y mantenimiento; partir
-  de `develop` y proponer integración a `develop`.
-- `release/*`: estabilización de una versión; partir de `develop` y proponer
-  integración final a `main` y `develop`.
-- `hotfix/*`: correcciones urgentes de producción; partir de `main` y proponer
-  integración a `main` y `develop`.
+- **Fase 1 (v0.1.0 – v1.3.0, histórica):** construcción inicial bajo GitFlow
+  (`develop` -> `release/*` -> `main`).
+- **Fase 2 (post v1.3.0 / operación continua, vigente):** modelo **GitHub Flow /
+  Trunk-Based sobre `main`** para todas las tareas actuales y futuras:
+  - `main`: rama principal estable; todas las ramas nuevas nacen directamente
+    desde `main` y se integran mediante Pull Request directo hacia `main`.
+  - `feature/BUS-XX-*`: nuevas funcionalidades o mejoras evolutivas, partiendo
+    de `main` con PR directo hacia `main`.
+  - `chore/BUS-XX-*`: documentación, pruebas, gobernanza y mantenimiento,
+    partiendo de `main` con PR directo hacia `main`.
+  - `hotfix/*`: correcciones urgentes nacidas desde `main` e integradas en
+    `main`.
+  - Toda integración en `main` requiere **2 aprobaciones de revisión** y los
+    checks aplicables de `.github/workflows/ci.yml` en verde.
+  - `develop`: tras integrar en `main`, realizar *back-merge* (`main` ->
+    `develop`) para mantener sincronizada la rama de integración.
 
-No utilizar ningún otro prefijo de rama. Esta regla incluye los nombres sugeridos
-en documentación, comandos y propuestas de PR. Seguir también CONTRIBUTING.md.
+No utilizar prefijos fuera de los definidos (`feature/BUS-XX-*`,
+`chore/BUS-XX-*`, `hotfix/*`). Esta regla incluye los nombres sugeridos en
+documentación, comandos y propuestas de PR. Seguir también `CONTRIBUTING.md`.
 
 Mantener agrupaciones de commits revisables según el alcance final del cambio.
 No presentar ramas, commits, PR, aprobaciones o tags propuestos como si ya
