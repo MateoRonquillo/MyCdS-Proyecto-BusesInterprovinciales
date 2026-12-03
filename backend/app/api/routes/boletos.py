@@ -12,6 +12,7 @@ from app.core.roles import Role, normalize_role
 from app.db.database import get_db, SessionLocal
 from app.services.operacion import ahora_utc, hoy, puntos_ruta, notificar, asignacion_tripulante
 from app.services.correo import correo_configurado, enviar_correo
+from app.services.google_wallet import crear_enlace_wallet
 from app.services.boleto_pdf import codigo_qr_boleto, generar_boleto_pdf
 from app.models.core_models import Abordaje, Bus, Frecuencia, Ruta, Boleto, Pago, Reserva, Usuario
 
@@ -190,3 +191,14 @@ def enviar_boletos_emitidos(reserva_ids):
             entregar_boletos(db, reserva_ids)
         except HTTPException:
             pass
+
+
+@router.post("/{reserva_id}/wallet/google", summary="Preparar boleto para Google Wallet")
+def google_wallet(reserva_id: int, response: Response, db: Session = Depends(get_db),
+                  user: Usuario = Depends(require_roles(Role.CLIENTE))):
+    reserva, boleto = obtener_boleto_autorizado(reserva_id, db, user)
+    if db.scalar(select(Abordaje.id).where(Abordaje.boleto_id == boleto.id)):
+        raise HTTPException(409, "El boleto ya fue utilizado")
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return crear_enlace_wallet(db, reserva, boleto)
