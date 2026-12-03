@@ -6,24 +6,34 @@ Establecer las normas de colaboración y control de cambios para el desarrollo d
 
 ## 2. Flujo de trabajo con Git
 
-El proyecto utiliza GitFlow para organizar el desarrollo mediante ramas:
+El historial del repositorio contempla dos fases evolutivas de gestión de ramas:
 
-- `main`: contiene las versiones estables del sistema.
-- `develop`: integra los cambios aprobados durante el desarrollo.
-- `feature/*`: permite desarrollar nuevas funcionalidades.
-- `release/*`: prepara versiones para su publicación.
-- `hotfix/*`: corrige errores críticos de versiones estables.
+### Fase 1 (v0.1.0 – v1.3.0): Construcción inicial bajo GitFlow
 
-Estas son las únicas familias de ramas admitidas. Los cambios de documentación,
-pruebas y mantenimiento se realizan en `feature/*`, o dentro de `release/*` si
-forman parte de su estabilización. No se utilizan prefijos alternativos.
+Durante el desarrollo inicial hasta la publicación de la versión `1.3.0`, el equipo operó bajo **GitFlow**:
 
-Las ramas `feature/*` nacen de `develop` y se integran en `develop`. Las ramas
-`release/*` nacen de `develop` y al aprobarse se integran en `main` y `develop`.
-Las ramas `hotfix/*` nacen de `main` y se reintegran en `main` y `develop`.
-La publicación se identifica con un tag de versión aprobado por el equipo.
+- `main`: versiones estables publicadas (`v0.1.0-alpha.1` hasta `v1.3.0`).
+- `develop`: rama de integración continua del desarrollo inicial.
+- `feature/*`: funcionalidades, documentación y mantenimiento nacidos desde `develop` con integración a `develop`.
+- `release/*`: estabilización de versiones desde `develop` hacia `main` y `develop`.
+- `hotfix/*`: correcciones urgentes de versiones estables desde `main` hacia `main` y `develop`.
 
-Cada integrante debe trabajar en una rama independiente y evitar modificar directamente `main` o `develop`.
+### Fase 2 (post v1.3.0 / operación continua): Flujo directo sobre `main`
+
+A partir de la publicación de `v1.3.0`, el proyecto adopta un flujo **GitHub Flow / Trunk-Based sobre `main`**:
+
+- `main`: rama principal estable y punto único de partida e integración para cada solicitud de cambio aprobada.
+- `feature/BUS-XX-*`: nuevas funcionalidades o mejoras evolutivas creadas directamente desde `main`.
+- `chore/BUS-XX-*`: tareas de mantenimiento, documentación, pruebas, configuración o gobernanza creadas directamente desde `main`.
+- `hotfix/*`: correcciones urgentes sobre producción nacidas desde `main` e integradas en `main` (con posterior sincronización a `develop`).
+- `develop`: se conserva sincronizada mediante *back-merge* (`main` -> `develop`) después de integrar cambios relevantes en `main`.
+
+Reglas operativas vigentes:
+
+1. Toda rama de trabajo nueva (`feature/BUS-XX-*` o `chore/BUS-XX-*`) debe partir directamente de `main` actualizado.
+2. La integración se realiza mediante Pull Request directo hacia `main`, con al menos **2 aprobaciones de revisión** y los checks aplicables de `.github/workflows/ci.yml` en verde.
+3. Tras fusionar el PR en `main`, se ejecuta un *back-merge* (`main` -> `develop`) para mantener alineada la rama de integración histórica.
+4. Cada integrante debe trabajar en una rama independiente y evitar realizar commits directos sobre `main` o `develop`.
 
 ## 3. Convención de commits
 
@@ -64,14 +74,14 @@ Los cambios deben vincularse con su solicitud de Jira para mantener la trazabili
 
 Para incorporar cambios al proyecto se debe:
 
-1. Actualizar la rama base correspondiente.
-2. Crear una rama de trabajo.
+1. Actualizar `main` (rama base en Fase 2).
+2. Crear la rama de trabajo desde `main` (`feature/BUS-XX-*` o `chore/BUS-XX-*`).
 3. Realizar commits funcionales y descriptivos.
 4. Publicar la rama en GitHub.
-5. Crear un Pull Request hacia la rama correspondiente.
-6. Asignar los dos revisores establecidos en el plan de trabajo.
+5. Crear un Pull Request directo hacia `main`.
+6. Verificar los checks de `.github/workflows/ci.yml` en verde y asignar los dos revisores establecidos en el plan de trabajo.
 7. Corregir las observaciones realizadas durante la revisión.
-8. Fusionar los cambios cuando cumplan los criterios de aprobación.
+8. Fusionar los cambios en `main` cuando cumplan los criterios de aprobación y realizar *back-merge* (`main` -> `develop`) para mantener sincronizada `develop`.
 
 No se deben fusionar cambios con conflictos pendientes ni sin las revisiones requeridas.
 

@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "Si utilizas este software o su documentación en tu trabajo académico, por favor cítalo utilizando los siguientes metadatos."
 title: "Sistema de Gestión y Venta de Pasajes Interprovinciales - Manejo y Configuración de Software (UTA)"
 version: 1.3.0
-# Completar date-released al publicar la versión aprobada; esta candidata sigue en preparación.
+date-released: "2026-12-03"
 url: "https://github.com/MateoRonquillo/MyCdS-Proyecto-BusesInterprovinciales"
 license: MIT
 authors:

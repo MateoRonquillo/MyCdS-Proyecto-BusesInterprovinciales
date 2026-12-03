@@ -4,13 +4,16 @@ La integridad, confidencialidad y disponibilidad de la información operativa y 
 
 ## Versiones Soportadas
 
-El mantenimiento preventivo y los parches de seguridad se aplican únicamente sobre las ramas activas del flujo de integración:
+El mantenimiento preventivo y los parches de seguridad siguen la evolución del modelo de ramas del repositorio:
+
+- **Fase 1 (`v0.1.0` – `v1.3.0`):** ciclo de construcción inicial bajo GitFlow (`develop` -> `release/*` -> `main`).
+- **Fase 2 (post `v1.3.0` / operación continua):** flujo directo sobre `main` (`feature/BUS-XX-*` o `chore/BUS-XX-*` desde `main`, Pull Request hacia `main` con 2 aprobaciones de revisión y checks de `.github/workflows/ci.yml` en verde), seguido de *back-merge* (`main` -> `develop`) para mantener sincronizada la rama de integración.
 
 | Rama / Versión | Soportada | Estado |
 | -------------- | --------- | ------ |
-| `main` (`v1.0.x`) | :white_check_mark: | Línea base estable en producción |
-| `develop` | :white_check_mark: | Rama de integración continua y validación |
-| Ramas `feature/*` cerradas | :x: | Obsoletas tras su integración en `develop` |
+| `main` (`v1.3.0+`) | :white_check_mark: | Línea base estable en operación continua y destino de PR (Fase 2) |
+| `develop` | :white_check_mark: | Base histórica de Fase 1; sincronizada mediante *back-merge* (`main` -> `develop`) |
+| Ramas `feature/BUS-XX-*` / `chore/BUS-XX-*` cerradas | :x: | Obsoletas tras su integración directa en `main` |
 
 ## Controles de Seguridad Implementados
 
@@ -38,4 +41,4 @@ Si detectas una vulnerabilidad de seguridad, fuga de credenciales o fallo en el 
 | **Crítica / Alta** | Exposición de credenciales, bypass de autenticación o alteración de pagos | < 24 horas | **Cambio de Emergencia (Hotfix)** aprobado por el CAB |
 | **Media / Baja** | Validaciones de interfaz o exposición de metadatos no sensibles | < 72 horas | **Cambio Normal** planificado en Jira |
 
-3. **Mitigación y Cierre:** Todo parche de seguridad debe incluir pruebas automatizadas de regresión (`pytest` y `vitest`), superar la revisión de dos integrantes y documentarse con sus evidencias en Jira antes de integrarse a `develop` y `main`.
+3. **Mitigación y Cierre:** Todo parche de seguridad debe incluir pruebas automatizadas de regresión (`pytest` y `vitest`), superar los checks de `.github/workflows/ci.yml` y la revisión de dos integrantes, y documentarse con sus evidencias en Jira antes de integrarse directamente a `main` (con posterior *back-merge* `main` -> `develop`).
