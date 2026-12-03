@@ -2,10 +2,12 @@
 import { computed, inject, ref, watch } from 'vue'
 import { routeLocationKey } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
+import { useAppStore } from '../../stores/app'
 import AdminSidebar from '../admin/AdminSidebar.vue'
 import MenuPerfil from '../ui/MenuPerfil.vue'
 import AppIcon from '../ui/AppIcon.vue'
 defineProps({ titulo: String, descripcion: String, etiqueta: {type:String, default:'Centro de operaciones'} })
+const app = useAppStore()
 const auth = useAuthStore(), abierta = ref(false)
 const oculto = ref(sessionStorage.getItem('pasajes-menu-oculto') === '1')
 watch(oculto, valor => sessionStorage.setItem('pasajes-menu-oculto', valor ? '1' : '0'))
@@ -19,7 +21,7 @@ const fecha = new Intl.DateTimeFormat('es-EC', { dateStyle:'long', timeZone:'Ame
 <button class="icon-button menu-escritorio" type="button" :aria-label="oculto?'Mostrar navegación':'Ocultar navegación'" :aria-expanded="!oculto" @click="oculto=!oculto"><AppIcon name="menu"/></button>
 <MenuPerfil /></header>
 <main id="panel-contenido" class="panel-content"><div class="page-intro"><div><p class="eyebrow-label">{{ etiqueta }}</p><h1>{{ titulo }}</h1><p v-if="descripcion" class="intro-description">{{ descripcion }}</p></div><div class="intro-actions"><slot name="acciones"/></div></div><slot/></main>
-<footer class="workspace-footer"><span>Pasajes EC · Gestión de transporte</span><span>America/Guayaquil · USD</span></footer></div></div></template>
+<footer class="workspace-footer"><span>{{ app.nombre }} · Gestión de transporte</span><span>America/Guayaquil · USD</span></footer></div></div></template>
 <style scoped>
 .menu-escritorio { margin-inline-end:auto; }
 .panel-shell :deep(.sidebar) { transition:transform .25s ease, visibility .25s; }

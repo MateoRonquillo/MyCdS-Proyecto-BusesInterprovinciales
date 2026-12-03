@@ -5,9 +5,11 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 import SelectorDestino from '../../components/cliente/SelectorDestino.vue'
 import SelectorPasajeros from '../../components/cliente/SelectorPasajeros.vue'
 import { useDestinosStore } from '../../stores/destinos'
+import { useAppStore } from '../../stores/app'
 
 const router = useRouter()
 const destinos = useDestinosStore()
+const app = useAppStore()
 const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' })
 const busqueda = reactive({ origen: '', destino: '', fecha: hoy })
 const tiposPasajero = ref(['GENERAL'])
@@ -43,8 +45,8 @@ function buscar() {
     <section class="travel-hero">
       <div class="page-container hero-inner">
         <div class="hero-copy">
-          <h1>Viaja en bus por Ecuador</h1>
-          <p>Compara horarios y cooperativas, elige tu asiento y lleva tu boleto digital.</p>
+          <h1>{{ app.titulo_inicio }}</h1>
+          <p>{{ app.subtitulo_inicio }}</p>
         </div>
       </div>
     </section>

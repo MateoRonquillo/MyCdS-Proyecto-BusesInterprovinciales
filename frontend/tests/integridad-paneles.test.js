@@ -42,7 +42,7 @@ it('usa superficies oscuras grafito y acentos azules, con estados semánticos se
 
 describe('Integridad de rutas por rol',()=>{
  const casos=[
-  ['admin',['/admin','/admin/cooperativas','/admin/buses','/admin/rutas','/operacion?seccion=frecuencias','/operacion?seccion=jornadas','/operacion?seccion=configuracion','/operacion?seccion=ciudades','/promociones','/oficinista/ventas','/oficinista/pagos','/abordaje'],null],
+  ['admin',['/admin','/admin/cooperativas','/admin/buses','/admin/rutas','/operacion?seccion=frecuencias','/operacion?seccion=jornadas','/admin/identidad','/admin/oficinistas','/operacion?seccion=ciudades','/promociones','/oficinista/ventas','/oficinista/pagos','/abordaje'],null],
   ['cooperativa',['/cooperativa','/operacion?seccion=rutas','/operacion?seccion=buses','/operacion?seccion=frecuencias','/operacion?seccion=jornadas','/configuracion/cooperativa','/configuracion/cuenta','/promociones'],'/oficinista/ventas'],
   ['oficinista',['/oficinista','/oficinista/ventas','/oficinista/reservas','/oficinista/pagos'],'/admin'],
   ['chofer',['/abordaje','/venta-en-ruta'],'/oficinista/ventas'],['ayudante',['/abordaje','/venta-en-ruta'],'/admin'],
