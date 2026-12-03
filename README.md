@@ -1,22 +1,23 @@
 # Gestión de Pasajes Ecuador
 
 Aplicación web para cooperativas de transporte interprovincial, clientes,
-oficinistas y personal de abordaje. Versión en preparación: `1.3.0`, sin publicar.
+oficinistas y personal de abordaje. Versión en preparación: `1.4.0`, sin publicar.
 
 Vue 3, Pinia y Vite en el frontend; FastAPI, SQLAlchemy y Alembic en el backend;
 MySQL 8 y Docker Compose para ejecución integrada. Las operaciones usan datos
 persistentes por defecto.
 
-## Preparación de 1.3.0
+## Preparación de 1.4.0
 
-La rama `release/v1.3.0` parte de `origin/develop` en
-`744ff9101c10a501ffa9171ef9b6c544e42a15b3`. La preparación se registra en
-[BUS-25](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-25).
+La rama `release/v1.4.0` parte de `origin/develop` en
+`46122065c5249c81700f457518859b13a4d700d5`. La preparación se registra en
+[BUS-28](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-28).
 
 Incluye la gestión de flota y hoja de trabajo, venta en ruta de la tripulación,
 boletos en Google Wallet, lector QR móvil, gestión de oficinistas y editor de
-identidad con vista previa. La venta presencial comparte la búsqueda de ciudades
-del cliente. Consulte el [procedimiento de release 1.3.0](docs/control-cambios/preparacion-release-1.3.0.md)
+identidad con vista previa. Añade el rediseño de la experiencia pública y el
+reemplazo con reservas por buses exclusivamente en parada, junto a escenarios
+demo adicionales optativos. Consulte el [procedimiento de release 1.4.0](docs/control-cambios/preparacion-release-1.4.0.md)
 para conocer validaciones, compatibilidad, pendientes y reversión.
 
 Se conserva la compatibilidad de las revisiones históricas de jornadas
@@ -141,7 +142,8 @@ de aprobar. No existe consulta automática al Registro Civil o a la ANT.
 
 ## Documentación y entrega
 
-- [Preparación, validación y reversión de 1.3.0](docs/control-cambios/preparacion-release-1.3.0.md).
+- [Preparación, validación y reversión de 1.4.0](docs/control-cambios/preparacion-release-1.4.0.md).
+- [Preparación histórica de 1.3.0](docs/control-cambios/preparacion-release-1.3.0.md).
 - [Registro de cambios](CHANGELOG.md).
 - [Datos y credenciales de demostración](docs/datos-demo.md).
 - [Manual de usuario](docs/manual-usuario.md).
@@ -150,9 +152,9 @@ de aprobar. No existe consulta automática al Registro Civil o a la ANT.
 - [Integración de Google Wallet](docs/google-wallet.md).
 - [Evidencias de operación y lector QR](docs/evidencias/BUS-24/validacion.md).
 - [Verificación de infraestructura](docs/pruebas/validacion-staging.md).
-- [Contribución y Gitflow](CONTRIBUTING.md).
+- [Contribución y flujo de ramas](CONTRIBUTING.md).
 
-La publicación de `1.3.0` requiere validar el dominio HTTPS, datos operativos,
+La publicación de `1.4.0` requiere validar el dominio HTTPS, datos operativos,
 resoluciones, tarifas y evidencia de aceptación del equipo. Esta preparación no
 acredita despliegue productivo ni decisiones de aprobación en Jira/GitHub.
 

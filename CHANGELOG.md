@@ -1,5 +1,36 @@
 # Registro de cambios
 
+## 1.4.0 — en preparación, sin publicar
+
+Control de cambios: [BUS-28](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-28).
+Rama: `release/v1.4.0`. Base: `origin/develop` en
+`46122065c5249c81700f457518859b13a4d700d5` (PR #53, BUS-27).
+
+### Cambios integrados desde 1.3.0
+
+- Rediseño visual de portada, navegación, búsqueda, filtros, fechas cercanas,
+  tarjetas de viajes, reservas, compras y acceso, con marca y tema claro.
+- Sustitución de buses con reservas activas conservando asientos, pagos,
+  importes, boletos QR, ocupación y asignaciones futuras. Solo un bus en parada
+  en la fecha de ida puede reemplazar una unidad en funcionamiento; el selector
+  y la API excluyen unidades asignadas a otra salida.
+- Validación atómica de capacidad, plazas VIP, continuidad y concurrencia;
+  correos de boletos con el bus efectivo y variables Gmail mapeadas desde `.env`.
+- Carga demo adicional optativa e idempotente de cooperativas, buses, circuitos,
+  jornadas, reservas y boletos sintéticos, sin sobrescribir registros existentes.
+
+### Preparación
+
+- Alinea API, paquete frontend, versiones raíz del lockfile y cita en `1.4.0`,
+  sin actualizar dependencias ni añadir migraciones. Se conserva el esquema
+  `b10000000024`. Fecha de publicación pendiente.
+- Incorpora las regresiones de intercambios y carga demo al job MySQL de CI.
+- Documenta validación, reversión y PR propuestos a `main` y `develop`, siguiendo
+  la solicitud expresa de preparar esta entrega mediante Gitflow.
+
+Ver [preparación de 1.4.0](docs/control-cambios/preparacion-release-1.4.0.md).
+La preparación no acredita aprobación, publicación, tag ni despliegue productivo.
+
 ## 1.3.0 — en preparación, sin publicar
 
 Control de cambios: [BUS-25](https://mycdsbusesinterprovinciales.atlassian.net/browse/BUS-25).

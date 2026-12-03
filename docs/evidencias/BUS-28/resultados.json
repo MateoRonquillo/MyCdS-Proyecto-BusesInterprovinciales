@@ -1,0 +1,50 @@
+{
+  "fecha_local": "2026-12-03",
+  "zona_horaria": "America/Guayaquil",
+  "base_develop": "46122065c5249c81700f457518859b13a4d700d5",
+  "rama": "release/v1.4.0",
+  "version": "1.4.0",
+  "dependencias_sin_cambios": true,
+  "migraciones_sin_cambios": true,
+  "openapi": "1.4.0",
+  "archivos_imagen_backend_comparados": 79,
+  "diferencias_imagen_backend": 0,
+  "compose_ejemplo": "válido",
+  "frontend": {
+    "correctas": 71,
+    "compilacion": "correcta",
+    "imagen": "bus140-candidate-frontend:local"
+  },
+  "backend_imagen": "bus140-candidate-backend:local",
+  "migracion_datos": "datos preservados y esquema consistente; sin operaciones de upgrade pendientes",
+  "publicacion": "pendiente",
+  "backend_mysql": {
+    "tests": 141,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "correctas": 141
+  },
+  "backend_sqlite": {
+    "tests": 141,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 9,
+    "correctas": 132
+  },
+  "formulario": {
+    "estado": "Submitted",
+    "verificado_tras_recargar": true,
+    "responsable_tecnico": "Mateo Ronquillo",
+    "bloqueos": []
+  },
+  "pendientes": [
+    "Publicar rama y crear PR a main",
+    "CI remoto del SHA final",
+    "Dos revisiones y autorización reales",
+    "Evaluar 4 avisos npm (3 moderados, 1 alto)",
+    "Prueba física de cámara móvil con QR de Wallet y aceptación operativa",
+    "Ventana productiva y respaldo probado",
+    "Tag v1.4.0 y fecha real de publicación; reintegración a develop"
+  ]
+}

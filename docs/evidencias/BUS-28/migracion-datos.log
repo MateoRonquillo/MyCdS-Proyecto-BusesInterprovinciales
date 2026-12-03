@@ -1,0 +1,52 @@
+INFO  [alembic.runtime.migration] Context impl MySQLImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 44fa5271591b, migracion inicial de usuarios y cooperativas
+INFO  [alembic.runtime.migration] Running upgrade 44fa5271591b -> f715fa63d9b1, agrega tabla buses
+INFO  [alembic.runtime.migration] Running upgrade 44fa5271591b -> c87d10f2a941, Agregar hash de contrasena a usuarios.
+INFO  [alembic.runtime.migration] Running upgrade c87d10f2a941, f715fa63d9b1 -> 4b8a5e4e36dc, fusionar ramas de migracion
+INFO  [alembic.runtime.migration] Running upgrade 4b8a5e4e36dc -> 9c7f999a3974, agrega tablas rutas y frecuencias
+INFO  [alembic.runtime.migration] Running upgrade 9c7f999a3974 -> d3a1c6f9b204, agrega tabla reservas
+INFO  [alembic.runtime.migration] Running upgrade d3a1c6f9b204 -> e4b7a2c1d609, agrega categoria de pasajero a reservas
+INFO  [alembic.runtime.migration] Running upgrade e4b7a2c1d609 -> b8d4f2a6c901, agrega pagos y revisión de pagos
+INFO  [alembic.runtime.migration] Running upgrade e4b7a2c1d609 -> f8b1c9d2e3a4, restringe duplicidad de asientos por viaje
+INFO  [alembic.runtime.migration] Running upgrade f8b1c9d2e3a4 -> a6c4e2b8d901, Permitir reutilizar asientos cancelados.
+INFO  [alembic.runtime.migration] Running upgrade a6c4e2b8d901, b8d4f2a6c901 -> c9f2d7a1b604, fusiona las migraciones de reservas y pagos
+INFO  [alembic.runtime.migration] Running upgrade c9f2d7a1b604 -> f2c8a6d1b903, agrega historial de estados de pago
+INFO  [alembic.runtime.migration] Running upgrade f2c8a6d1b903 -> a7c3e9d2f104, agrega boletos con código QR
+INFO  [alembic.runtime.migration] Context impl MySQLImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade a7c3e9d2f104 -> b1e4c7d9a205, liberar asientos de reservas expiradas
+INFO  [alembic.runtime.migration] Running upgrade b1e4c7d9a205 -> b10000000001, Operación de la primera release: catálogos, tramos, comprobantes y abordaje.
+INFO  [alembic.runtime.migration] Running upgrade b10000000001 -> b10000000002, Venta presencial atómica con clave de reintento.
+INFO  [alembic.runtime.migration] Running upgrade b10000000002 -> b10000000003, Cola transaccional para entregar boletos por correo.
+INFO  [alembic.runtime.migration] Running upgrade b10000000003 -> b10000000004, Reconoce el identificador histórico de asignación de chofer (BUS-19).
+INFO  [alembic.runtime.migration] Running upgrade b10000000004 -> b10000000005, Reconoce el identificador histórico de asignación de ayudante (BUS-19).
+INFO  [alembic.runtime.migration] Running upgrade b10000000003 -> b10000000018, Datos de contacto de las cooperativas.
+INFO  [alembic.runtime.migration] Running upgrade b10000000018 -> b10000000019, Plazo de pago para las compras en línea.
+INFO  [alembic.runtime.migration] Running upgrade b10000000019 -> b10000000020, Asignación de chofer por jornada.
+INFO  [alembic.runtime.migration] Running upgrade b10000000020 -> b10000000021, Catálogos de flota, ciudades complementarias y promociones.
+INFO  [alembic.runtime.migration] Running upgrade b10000000021 -> b10000000022, Asignación de ayudante por jornada.
+INFO  [alembic.runtime.migration] Running upgrade b10000000022 -> b10000000006, Permite cuentas institucionales de cooperativa sin cédula personal.
+INFO  [alembic.runtime.migration] Running upgrade b10000000006 -> b10000000007, Plantillas propias y asignaciones de flota por salida.
+INFO  [alembic.runtime.migration] Running upgrade b10000000007 -> b10000000008, Almacena logos adjuntos en los catálogos de identidad.
+INFO  [alembic.runtime.migration] Running upgrade b10000000008 -> b10000000009, Distribución de asientos por piso y servicios a bordo.
+INFO  [alembic.runtime.migration] Running upgrade b10000000009 -> b10000000010, Amplía el almacenamiento de fotografías de buses.
+INFO  [alembic.runtime.migration] Running upgrade b10000000010 -> b10000000011, Asigna las rutas a sus cooperativas operadoras.
+INFO  [alembic.runtime.migration] Running upgrade b10000000011 -> b10000000012, Añade imágenes opcionales para las ciudades del catálogo.
+INFO  [alembic.runtime.migration] Running upgrade b10000000012 -> b10000000013, Vincula las cuentas de tripulación con cada bus.
+INFO  [alembic.runtime.migration] Running upgrade b10000000013 -> b10000000014, Guarda la imagen ilustrativa de cada promoción.
+INFO  [alembic.runtime.migration] Running upgrade b10000000014 -> b10000000015, Guarda la vigencia del enlace de recuperación y el envío del boleto.
+INFO  [alembic.runtime.migration] Running upgrade b10000000015 -> b10000000016, Identifica las reservas y los pagos que pertenecen a un mismo lote.
+INFO  [alembic.runtime.migration] Running upgrade b10000000016 -> b10000000017, Guarda el correo de contacto y el envío individual del boleto.
+INFO  [alembic.runtime.migration] Running upgrade b10000000017, b10000000005 -> b10000000023, Une el historial de 1.2.0 con las revisiones históricas de jornadas (BUS-19).
+INFO  [alembic.runtime.migration] Running upgrade b10000000023 -> b10000000024, Textos públicos configurables del servicio (BUS-24).
+INFO  [alembic.runtime.migration] Context impl MySQLImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.schemas
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.tables
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.types
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.constraints
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.defaults
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.comments
+No new upgrade operations detected.
+Migración verificada: datos preservados, ocupación migrada y esquema consistente.
