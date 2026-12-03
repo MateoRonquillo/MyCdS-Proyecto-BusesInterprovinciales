@@ -22,7 +22,7 @@ function cerrarMenu() {
 </script>
 
 <template>
-  <div class="layout-publico" :class="{ 'cabecera-integrada':cabeceraIntegrada }" :style="{ '--color-primary': app.color_principal }">
+  <div class="layout-publico" :class="{ 'cabecera-integrada':cabeceraIntegrada }" >
     <header class="site-header" @keydown.esc="cerrarMenu">
       <div class="header-inner">
         <RouterLink to="/" class="brand" @click="menuAbierto = false" :aria-label="`${app.nombre} - Inicio`">
@@ -51,7 +51,7 @@ function cerrarMenu() {
     <main id="contenido" class="public-main"><RouterView /></main>
     <footer class="site-footer">
       <div class="footer-inner">
-        <div><strong>{{ app.nombre }}</strong><p>Una mejor forma de planificar tus viajes por Ecuador.</p></div>
+        <div><strong>{{ app.nombre }}</strong><p>{{ app.descripcion_servicio }}</p></div>
         <div class="footer-links"><RouterLink to="/">Inicio</RouterLink><RouterLink to="/viajes">Buscar viajes</RouterLink></div>
       </div>
       <p v-if="app.soporte || app.redes_sociales" class="footer-inner">Soporte: {{ app.soporte }} · {{ app.redes_sociales }}</p>

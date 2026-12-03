@@ -42,15 +42,15 @@ const enlaces = computed(() => {
     {nombre:'Hoja de trabajo',ruta:'/operacion?seccion=jornadas',icono:'calendar'},
     {nombre:'Venta presencial',ruta:'/oficinista/ventas',icono:'ticket'},
     {nombre:'Reservas y pagos',ruta:'/oficinista/pagos',icono:'wallet'}, {nombre:'Abordaje',ruta:'/abordaje',icono:'scan'},
-    {nombre:'Identidad del servicio',ruta:'/operacion?seccion=configuracion',icono:'settings'},
-    {nombre:'Tarifa de promociones',ruta:'/promociones?configurar=1',icono:'wallet'},
+    {nombre:'Oficinistas',ruta:'/admin/oficinistas',icono:'overview'},
+    {nombre:'Identidad del servicio',ruta:'/admin/identidad',icono:'settings'},
   ]
 })
 </script>
 <template>
 <div v-if="abierta" class="sidebar-scrim" @click="emit('cerrar')"></div>
 <aside class="sidebar" :class="{ abierta }">
-<RouterLink :to="auth.rutaInicio" class="panel-brand" @click="emit('cerrar')"><span class="brand-mark"><AppIcon name="route" :size="25"/></span><span>{{ app.nombre }}<small>Operaciones · Ecuador</small></span></RouterLink>
+<RouterLink :to="auth.rutaInicio" class="panel-brand" @click="emit('cerrar')"><span class="brand-mark"><img v-if="app.logo_url" :src="app.logo_url" alt="" width="38" height="38" style="object-fit:contain"><AppIcon v-else name="route" :size="25"/></span><span>{{ app.nombre }}<small>Operaciones · Ecuador</small></span></RouterLink>
 <p class="nav-caption">ESPACIO DE TRABAJO</p>
 <nav aria-label="Navegación del panel">
   <template v-for="item in enlaces" :key="item.ruta||item.nombre">

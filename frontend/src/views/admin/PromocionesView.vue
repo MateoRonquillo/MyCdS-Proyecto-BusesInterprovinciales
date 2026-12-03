@@ -1,13 +1,11 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import PanelLayout from '../../components/panel/PanelLayout.vue'
 import AppModal from '../../components/ui/AppModal.vue'
 import { useAuthStore } from '../../stores/auth'
 import { leerImagen, request } from '../../services/http'
 
 const auth = useAuthStore()
-const route = useRoute(), router = useRouter()
 const admin = computed(() => auth.rolFront === 'ADMINISTRADOR')
 const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' })
 const condiciones = ref({ precio_diario: 0, instrucciones: '' })
@@ -29,7 +27,6 @@ const cooperativasDisponibles = computed(() => [...new Map(rutas.value.map(r =>
   [r.cooperativa_id, {id:r.cooperativa_id,nombre:r.cooperativa}])).values()])
 const rutasDisponibles = computed(() => rutas.value.filter(r => r.cooperativa_id === cooperativaPublicada.value))
 watch(cooperativaPublicada, () => { rutasPublicadas.value = [] })
-const ajustes = reactive({ precio_diario: 0, instrucciones: '' })
 const revisada = ref(null)
 const comprobante = ref('')
 const verificado = ref(false)
@@ -82,13 +79,9 @@ async function cargar() {
   finally { cargando.value = false }
 }
 onMounted(cargar)
-watch([() => route.query.configurar, cargando], ([configurar, pendiente]) => {
-  if (admin.value && configurar === '1' && !pendiente && !error.value) abrir('condiciones')
-})
 
 function cerrarModal() {
   modalidad.value = ''
-  if (route.query.configurar === '1') router.replace('/promociones')
 }
 
 function abrir(tipo, item = null) {
@@ -97,7 +90,6 @@ function abrir(tipo, item = null) {
   comprobante.value = ''
   verificado.value = false
   motivo.value = ''
-  if (tipo === 'condiciones') Object.assign(ajustes, condiciones.value)
   if (tipo === 'publicacion') {
     Object.assign(solicitud, { desde:hoy, hasta:hoy })
     cooperativaPublicada.value = cooperativasDisponibles.value.some(c=>c.id===cooperativaSeleccionada.value) ? cooperativaSeleccionada.value : ''
@@ -125,10 +117,7 @@ async function guardar(estado) {
   ocupado.value = true
   errorModal.value = ''
   try {
-    if (modalidad.value === 'condiciones') {
-      await request('/promociones/condiciones', { method: 'PUT', body: JSON.stringify(ajustes) })
-      aviso.value = 'Condiciones actualizadas.'
-    } else if (modalidad.value === 'publicacion') {
+    if (modalidad.value === 'publicacion') {
       if (!vigenciaValida.value || !cooperativaPublicada.value || !rutasPublicadas.value.length) throw new Error('Selecciona una cooperativa, una o más rutas y una vigencia de 1 a 30 días.')
       await request('/promociones/publicar', { method:'POST', body:JSON.stringify({
         cooperativa_id:cooperativaPublicada.value, ruta_ids:[...rutasPublicadas.value],
@@ -215,19 +204,10 @@ async function guardar(estado) {
       </div>
     </div>
 
-    <AppModal :abierto="!!modalidad" :titulo="{ condiciones:'Condiciones de promoción', solicitud:'Solicitar promoción', publicacion:'Crear promoción', revision:'Detalle de promoción' }[modalidad]" :ocupado="ocupado" @cerrar="cerrarModal">
+    <AppModal :abierto="!!modalidad" :titulo="{ solicitud:'Solicitar promoción', publicacion:'Crear promoción', revision:'Detalle de promoción' }[modalidad]" :ocupado="ocupado" @cerrar="cerrarModal">
       <p v-if="errorModal" class="alert error" role="alert">{{ errorModal }}</p>
-      <form v-if="modalidad==='condiciones'" class="form-grid" @submit.prevent="guardar()">
-        <label class="form-field full-width">Tarifa por día (USD)
-          <input v-model.number="ajustes.precio_diario" type="number" min="0" max="10000" step="0.01" required>
-          <small>USD 0 suspende las solicitudes nuevas.</small>
-        </label>
-        <label class="form-field full-width">Instrucciones de transferencia
-          <textarea v-model.trim="ajustes.instrucciones" rows="4" maxlength="500" :required="ajustes.precio_diario>0"></textarea>
-        </label>
-        <div class="form-actions full-width"><button class="btn-primary" :disabled="ocupado">Guardar condiciones</button></div>
-      </form>
-      <form v-else-if="modalidad==='publicacion'" class="form-grid" @submit.prevent="guardar()">
+
+      <form v-if="modalidad==='publicacion'" class="form-grid" @submit.prevent="guardar()">
         <label class="form-field full-width">Cooperativa
           <select v-model="cooperativaPublicada" required>
             <option value="" disabled>Seleccionar cooperativa</option>
