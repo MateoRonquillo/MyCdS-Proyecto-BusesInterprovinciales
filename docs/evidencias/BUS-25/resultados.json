@@ -1,0 +1,46 @@
+{
+  "fecha_local": "2026-12-03",
+  "zona_horaria": "America/Guayaquil",
+  "base_develop": "744ff9101c10a501ffa9171ef9b6c544e42a15b3",
+  "version": "1.3.0",
+  "commit_metadatos": "ae28fd1",
+  "commit_ci": "f5d0c4e",
+  "openapi": "1.3.0",
+  "compose_ejemplo": "valido",
+  "migracion_datos_heredados": "datos preservados y esquema consistente",
+  "frontend": {
+    "tests_correctos": 70,
+    "compilacion": "correcta",
+    "imagen": "bus130-frontend-check:latest"
+  },
+  "backend_imagen": "bus130-backend-check:latest",
+  "formulario": {
+    "solicitud": "BUS-25",
+    "estado": "Submitted",
+    "verificado_tras_recargar": true,
+    "bloqueo": "Responsable técnico sin opciones; responsable previsto y asignado en Jira: Mateo Ronquillo"
+  },
+  "publicacion": "pendiente",
+  "pendientes": [
+    "CI remoto del SHA final",
+    "Evaluar los avisos npm audit registrados (3 moderados, 1 alto)",
+    "Prueba física de cámara móvil con QR de Wallet",
+    "Aceptación operativa, dos revisiones y autorización reales",
+    "Publicación de rama, PR a main y reintegración a develop",
+    "Tag v1.3.0 y fecha real de publicación"
+  ],
+  "backend_sqlite": {
+    "tests": 134,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 8,
+    "correctos": 126
+  },
+  "backend_mysql": {
+    "tests": 134,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "correctos": 134
+  }
+}

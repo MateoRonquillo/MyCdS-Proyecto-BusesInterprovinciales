@@ -1,0 +1,10 @@
+{
+  "version": "1.3.0",
+  "api_syntax": "ok",
+  "frontend_and_lock": "ok",
+  "dependencies_unchanged": true,
+  "citation_date_pending": true,
+  "readme_local_links": "ok",
+  "branch": "release/v1.3.0",
+  "base": "744ff9101c10a501ffa9171ef9b6c544e42a15b3"
+}
