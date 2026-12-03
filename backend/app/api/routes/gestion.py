@@ -988,7 +988,7 @@ def leer_configuracion(db: Session = Depends(get_db)):
     obj = db.get(Configuracion, 1)
     if obj:
         return {k: v for k, v in serializar(obj).items() if k not in {"precio_promocion_diaria", "instrucciones_promocion"}}
-    return dict(id=1, nombre="Pasajes EC", logo_url=None, color_principal="#146d83", soporte="", redes_sociales="", aviso_operativo="")
+    return dict(id=1, nombre="Pasajes EC", logo_url=None, color_principal="#146d83", soporte="", redes_sociales="", aviso_operativo="", descripcion_servicio="Una mejor forma de planificar tus viajes por Ecuador.", titulo_inicio="Viaja en bus por Ecuador", subtitulo_inicio="Compara horarios y cooperativas, elige tu asiento y lleva tu boleto digital.")
 
 
 @router.put("/configuracion")
@@ -997,7 +997,7 @@ def editar_configuracion(payload: ConfiguracionDatos, db: Session = Depends(get_
     if not obj:
         obj = Configuracion(id=1)
         db.add(obj)
-    for k, v in payload.model_dump().items():
+    for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(obj, k, v)
     guardar(db)
     return leer_configuracion(db)

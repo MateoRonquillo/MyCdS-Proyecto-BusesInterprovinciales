@@ -260,3 +260,6 @@ class ConfiguracionDatos(DatosLogo):
     soporte: str = Field("", max_length=150)
     redes_sociales: str = Field("", max_length=500)
     aviso_operativo: str = Field("", max_length=280)
+    descripcion_servicio: str = Field("Una mejor forma de planificar tus viajes por Ecuador.", max_length=200)
+    titulo_inicio: str = Field("Viaja en bus por Ecuador", min_length=2, max_length=100)
+    subtitulo_inicio: str = Field("Compara horarios y cooperativas, elige tu asiento y lleva tu boleto digital.", max_length=250)
